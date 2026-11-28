@@ -114,7 +114,10 @@ th:first-child,td:first-child{text-align:left}
 .shop .btn{width:auto;margin:0;padding:8px 14px;min-height:48px;font-size:18px}
 .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .badge{background:var(--dia);color:#063b3b;font-family:'Pixelify Sans',monospace;font-weight:700;padding:5px 10px;border:3px solid #000}
-.hide{display:none}
+.hide{display:none!important}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1;min-width:140px;margin-top:10px}
+.inp{width:100%;margin-top:10px;font:14px/1.4 ui-monospace,monospace;background:var(--hi);color:var(--ink);border:3px solid #000;padding:8px}
+.nudge{display:flex;align-items:center;gap:12px}.nudge .btn{width:auto;margin:0;flex:none;font-size:18px;min-height:48px;padding:8px 14px}
 </style>
 </head>
 <body>
@@ -137,6 +140,7 @@ th:first-child,td:first-child{text-align:left}
       <div class="meter"><div class="lab"><span>Pontosság</span><span id="mA">– (legalább 80%)</span></div><div class="bar" id="bA"><i></i></div></div>
       <div class="status" id="status"></div>
     </div>
+    <div class="card nudge hide" id="nudge"><span style="flex:1"><b>Küldd el a heti jelentést!</b><br><span class="muted">Anya és apa látni szeretnék, hogy haladsz.</span></span><button class="btn" id="nudgeGo">Küldés</button></div>
     <div class="subj" id="subj" role="tablist" aria-label="Tantárgy"></div>
     <h3 style="margin:4px 2px 12px;color:#fff;text-shadow:2px 2px 0 #000">Mit gyakorolsz?</h3>
     <div class="topics" id="topics"></div>
@@ -181,6 +185,18 @@ th:first-child,td:first-child{text-align:left}
       <table><thead><tr><th>Nap</th><th>Perc</th><th>Feladat</th><th>Pontosság</th><th>Cél</th></tr></thead><tbody id="pDays"></tbody></table>
     </div>
     <div class="card"><h3>Amin most sokat hibázik</h3><ul class="list" id="pHard"></ul></div>
+    <div class="card"><h3>Jelentés küldése</h3>
+      <p class="muted">Küldd el a szüleidnek üzenetben. Benne van, mennyit gyakoroltál, mit tudsz már, és min kell még dolgozni.</p>
+      <div class="row"><button class="btn" id="repShare">Küldés</button><button class="btn ghost" id="repCopy">Jelentés másolása</button></div>
+      <textarea class="inp hide" id="rep" rows="7" readonly></textarea>
+      <p class="status" id="repMsg"></p>
+    </div>
+    <div class="card"><h3>Új telefon? Haladás visszatöltése</h3>
+      <p class="muted">Másold be ide a legutóbb elküldött jelentést (a „HAF1:” résszel együtt). Visszajön a haladás, a gyémántok, a sorozat és az érdekességek.</p>
+      <textarea class="inp" id="rst" rows="3" placeholder="HAF1:…"></textarea>
+      <button class="btn ghost" id="rstGo">Visszatöltés</button>
+      <p class="status" id="rstMsg"></p>
+    </div>
   </section>
 </div>
 
@@ -561,7 +577,7 @@ const FACTS=[
 
 /* ================= ÁLLAPOT ================= */
 const KEY='hafelveteli-v1';
-const blank=()=>({subj:'magyar',pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
+const blank=()=>({subj:'magyar',lastRep:0,pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
 for(const k of Object.keys(blank()))if(S[k]===undefined)S[k]=blank()[k];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -685,6 +701,44 @@ function reward(kind,after){
   $('ovOk').onclick=()=>{$('ov').classList.remove('on');after&&after()};
 }
 
+/* ================= JELENTÉS A SZÜLŐKNEK ================= */
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–';
+function report(){
+  const last7=[];for(let i=0;i<7;i++){const d=S.days[addD(dk(),-i)];if(d&&d.n)last7.push(d)}
+  const sec=last7.reduce((a,d)=>a+d.s,0),n=last7.reduce((a,d)=>a+d.n,0),ok=last7.reduce((a,d)=>a+d.ok,0),goals=last7.filter(d=>d.goal).length;
+  const lines=['HA felvételi jelentés ('+new Date().toLocaleDateString('hu-HU')+')',
+    'Sorozat: '+S.streak+' nap 🔥 · '+S.pts+' gyémánt',
+    'Utolsó 7 nap: '+last7.length+' nap gyakorlás, '+Math.round(sec/60)+' perc, '+n+' feladat, '+pct(ok,n)+' jó · napi cél: '+goals+' nap'];
+  for(const sj of SUBJECTS){const ts=sj.topics.filter(t=>!t.soon);if(!ts.length)continue;
+    lines.push(sj.name+': '+ts.map(t=>t.name+' '+mastery(t.keys())+'% ismert').join(', '))}
+  const hard=Object.entries(S.items).filter(([,x])=>x.w>0&&x.b<2).sort((a,b)=>b[1].w-a[1].w).slice(0,10).map(([k])=>itemName(k));
+  if(hard.length)lines.push('Sokat hibázik: '+hard.join(', '));
+  S.lastRep=Date.now();save();
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  return lines.join('\n')+'\n\n(Visszaállító kód új telefonhoz:)\nHAF1:'+code;
+}
+const itemName=k=>k[0]==='w'?k.slice(2):k[0]==='f'?FORMS[+k.slice(2)][2]:full(SZ[+k.slice(2)][0]);
+// a beillesztett kódot ellenőrizzük, mielőtt bármit mentenénk
+function restore(text){
+  const m=/HAF1:([A-Za-z0-9+\/=\s]+)/.exec(text||'');
+  if(!m)return'Nem találom a kódot. Az egész üzenetet másold be, a „HAF1:” résszel együtt.';
+  let r;try{r=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g,'')))))}catch(e){return'A kód sérült. Kérd el újra.'}
+  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v),num=(v,mx)=>{v=+v;return Number.isFinite(v)&&v>=0?Math.min(v,mx):0};
+  if(!obj(r))return'A kód sérült. Kérd el újra.';
+  const D=/^\d{4}-\d{2}-\d{2}$/,N=blank();
+  N.subj=SUBJECTS.some(x=>x.id===r.subj)?r.subj:'magyar';
+  for(const k of['pts','streak','best','lastRep'])N[k]=num(r[k],1e13);N.frz=num(r.frz,2);
+  N.last=typeof r.last==='string'&&D.test(r.last)?r.last:null;
+  if(obj(r.days))for(const[d,v]of Object.entries(r.days).slice(0,4000))if(D.test(d)&&obj(v))
+    N.days[d]={s:num(v.s,1e6),n:num(v.n,1e6),ok:Math.min(num(v.ok,1e6),num(v.n,1e6)),goal:v.goal===true,f:num(v.f,1e3),fs:num(v.fs,1e6),fn:num(v.fn,1e6)};
+  if(obj(r.items))for(const[k,v]of Object.entries(r.items).slice(0,20000))if(/^[wfs]:/.test(k)&&k.length<80&&obj(v))
+    N.items[k]={r:num(v.r,1e6),w:num(v.w,1e6),b:num(v.b,4)};
+  if(Array.isArray(r.facts))N.facts=[...new Set(r.facts.filter(i=>Number.isInteger(i)&&i>=0&&i<FACTS.length))];
+  if(Array.isArray(r.badges))N.badges=r.badges.filter(b=>obj(b)&&Number.isFinite(+b.n)&&D.test(String(b.d))).slice(0,500).map(b=>({n:+b.n,d:b.d}));
+  S=N;save();
+  return'Visszatöltve: '+Object.keys(N.days).length+' nap gyakorlás, '+N.pts+' gyémánt, '+N.streak+' napos sorozat. Üdv újra!';
+}
+
 /* ================= NÉZETEK ================= */
 function show(v){for(const s of['vHome','vQuiz','vRes','vFacts','vShop','vPar'])$(s).classList.toggle('hide',s!==v);
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v||(v!=='vFacts'&&v!=='vShop'&&v!=='vPar'&&b.dataset.v==='vHome')));
@@ -701,6 +755,8 @@ function render(v){
     const st=$('status');st.classList.toggle('done',d.goal);
     st.textContent=d.goal?'Mai cél teljesítve! Minden újabb 10 perc és 20 feladat újabb érdekességet ér.':
       (d.n>=30&&d.s>=600&&acc<80)?'Már csak a pontosságon kell javítani – figyelj jobban, és felmegy!':'Teljesítsd a mai célt, és jutalmul kapsz egy érdekességet!';
+    const any=Object.values(S.days).some(d=>d.n>0);
+    $('nudge').classList.toggle('hide',!(any&&Date.now()-(S.lastRep||0)>6*864e5));
     const cur=subjOf();
     $('subj').innerHTML=SUBJECTS.map(x=>'<button role="tab" aria-selected="'+(x===cur)+'" class="'+(x===cur?'on':'')+'" data-s="'+esc(x.id)+'">'+esc(x.name)+'</button>').join('');
     $('topics').innerHTML=cur.topics.map(t=>'<button class="topic"'+(t.soon?' disabled':' data-topic="'+esc(t.id)+'"')+'><span class="big">'+esc(t.big)+'</span><span><b>'+esc(t.name)+'</b><br><small>'+
@@ -714,10 +770,16 @@ function render(v){
       rows.push('<tr><td>'+k.slice(5).replace('-','.')+'.</td><td>'+(d?Math.round(d.s/60):0)+'</td><td>'+(d?d.n:0)+'</td><td>'+(d&&d.n?Math.round(100*d.ok/d.n)+'%':'–')+'</td><td>'+(d&&d.goal?'✓':'')+'</td></tr>')}
     $('pDays').innerHTML=rows.join('');
     const hard=Object.entries(S.items).filter(([,s])=>s.w>0&&s.b<2).sort((a,b)=>b[1].w-a[1].w).slice(0,12);
-    $('pHard').innerHTML=hard.map(([k,s])=>{const t=k[0]==='w'?k.slice(2):k[0]==='f'?FORMS[+k.slice(2)][2]:full(SZ[+k.slice(2)][0]);
-      return'<li>'+esc(t)+' <span class="muted">– '+s.w+' hiba</span></li>'}).join('')||'<li class="muted">Még nincs elég adat.</li>'}
+    $('pHard').innerHTML=hard.map(([k,s])=>'<li>'+esc(itemName(k))+' <span class="muted">– '+s.w+' hiba</span></li>').join('')||'<li class="muted">Még nincs elég adat.</li>'}
 }
 $('topics').addEventListener('click',e=>{const b=e.target.closest('.topic[data-topic]');if(b)startRound(b.dataset.topic)});
+$('nudgeGo').addEventListener('click',()=>show('vPar'));
+if(!navigator.share){$('repShare').classList.add('hide');$('repCopy').classList.remove('ghost')}
+function showRep(){const t=$('rep');t.value=report();t.classList.remove('hide');return t.value}
+$('repShare').addEventListener('click',async()=>{const txt=showRep();try{await navigator.share({text:txt});$('repMsg').textContent='Ha elküldted, kész vagy.'}catch(e){$('repMsg').textContent=''}render('vHome')});
+$('repCopy').addEventListener('click',async()=>{const txt=showRep();try{await navigator.clipboard.writeText(txt);$('repMsg').textContent='Kimásolva, most illeszd be egy üzenetbe.'}catch(e){$('rep').select();$('repMsg').textContent='Jelöld ki a szöveget, és másold ki.'}});
+$('rep').addEventListener('focus',e=>e.target.select());
+$('rstGo').addEventListener('click',()=>{const msg=restore($('rst').value);$('rstMsg').textContent=msg;if(msg.startsWith('Visszatöltve')){$('rst').value='';$('cStreak').textContent=S.streak;$('cPts').textContent=S.pts;$('cFrz').textContent=S.frz;render('vPar')}});
 $('subj').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;S.subj=b.dataset.s;save();render('vHome')});
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
 $('quit').addEventListener('click',()=>show('vHome'));
