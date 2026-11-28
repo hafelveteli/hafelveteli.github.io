@@ -59,6 +59,9 @@ h3{font-size:20px}
 .topic .big{font-family:'Pixelify Sans',monospace;font-weight:700;font-size:32px;color:var(--blue);line-height:1;text-shadow:2px 2px 0 var(--bluehi)}
 .topic small{color:var(--mute);font-weight:800}
 .topic[disabled]{opacity:.55;cursor:default}
+.subj{display:flex;gap:8px;margin:0 3px 18px}
+.subj button{flex:1;background:var(--slot);color:#fff;border:4px solid;border-color:#c9c9c9 #3a3a3a #3a3a3a #c9c9c9;outline:3px solid #000;padding:8px 4px;font-family:'Pixelify Sans',monospace;font-weight:700;font-size:22px;min-height:56px;text-shadow:2px 2px 0 #000}
+.subj button.on{background:var(--blue);border-color:var(--bluehi) var(--bluelo) var(--bluelo) var(--bluehi)}
 .nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:4px solid #000;display:flex;justify-content:center;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .nav button{flex:1;max-width:140px;background:var(--slot);color:#fff;border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:6px 2px;font-family:'Pixelify Sans',monospace;font-weight:700;font-size:15px;min-height:48px;text-shadow:2px 2px 0 #000}
 .nav button.on{background:var(--blue);border-color:var(--bluehi) var(--bluelo) var(--bluelo) var(--bluehi)}
@@ -134,13 +137,9 @@ th:first-child,td:first-child{text-align:left}
       <div class="meter"><div class="lab"><span>Pontosság</span><span id="mA">– (legalább 80%)</span></div><div class="bar" id="bA"><i></i></div></div>
       <div class="status" id="status"></div>
     </div>
+    <div class="subj" id="subj" role="tablist" aria-label="Tantárgy"></div>
     <h3 style="margin:4px 2px 12px;color:#fff;text-shadow:2px 2px 0 #000">Mit gyakorolsz?</h3>
-    <div class="topics">
-      <button class="topic" data-topic="jly"><span class="big">j / ly</span><span><b>J vagy LY?</b><br><small id="pJly"></small></span></button>
-      <button class="topic" data-topic="sz"><span class="big">„…”</span><span><b>Szólások, közmondások</b><br><small id="pSz"></small></span></button>
-      <button class="topic" disabled><span class="big">tő+jel</span><span><b>Szóelemzés</b><br><small>Hamarosan</small></span></button>
-      <button class="topic" disabled><span class="big">1+1</span><span><b>Matek</b><br><small>Hamarosan</small></span></button>
-    </div>
+    <div class="topics" id="topics"></div>
   </section>
 
   <!-- QUIZ -->
@@ -562,7 +561,7 @@ const FACTS=[
 
 /* ================= ÁLLAPOT ================= */
 const KEY='hafelveteli-v1';
-const blank=()=>({pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
+const blank=()=>({subj:'magyar',pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
 for(const k of Object.keys(blank()))if(S[k]===undefined)S[k]=blank()[k];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -615,6 +614,21 @@ function genSz(){
   return{key:k,kind:'Melyik a helyes alak?',html:'',opts:shuf([full(t),...wrong]),ans:full(t),two:false,fb,noTipBox:true}
 }
 const GEN={jly:genJly,sz:genSz};
+
+/* ================= TANTÁRGYAK =================
+   Új tantárgy: tegyél ide egy új sort. Új kategória: a topics listába (id + generátor a GEN-ben).
+   soon:true = még nincs kész, „Hamarosan” felirattal látszik. */
+const SUBJECTS=[
+  {id:'magyar',name:'Magyar',topics:[
+    {id:'jly',big:'j / ly',name:'J vagy LY?',keys:()=>[...JW.map(w=>'w:'+w),...FORMS.map((_,i)=>'f:'+i)]},
+    {id:'sz',big:'„…”',name:'Szólások, közmondások',keys:()=>SZ.map((_,i)=>'s:'+i)},
+    {big:'tő+jel',name:'Szóelemzés',soon:true}
+  ]},
+  {id:'matek',name:'Matek',topics:[
+    {big:'1+1',name:'Matek feladatok',soon:true}
+  ]}
+];
+const subjOf=()=>SUBJECTS.find(x=>x.id===S.subj)||SUBJECTS[0];
 
 /* ================= KÖR ================= */
 let R=null;
@@ -687,8 +701,10 @@ function render(v){
     const st=$('status');st.classList.toggle('done',d.goal);
     st.textContent=d.goal?'Mai cél teljesítve! Minden újabb 10 perc és 20 feladat újabb érdekességet ér.':
       (d.n>=30&&d.s>=600&&acc<80)?'Már csak a pontosságon kell javítani – figyelj jobban, és felmegy!':'Teljesítsd a mai célt, és jutalmul kapsz egy érdekességet!';
-    $('pJly').textContent='Ismert: '+mastery([...JW.map(w=>'w:'+w),...FORMS.map((_,i)=>'f:'+i)])+'%';
-    $('pSz').textContent='Ismert: '+mastery(SZ.map((_,i)=>'s:'+i))+'%'}
+    const cur=subjOf();
+    $('subj').innerHTML=SUBJECTS.map(x=>'<button role="tab" aria-selected="'+(x===cur)+'" class="'+(x===cur?'on':'')+'" data-s="'+esc(x.id)+'">'+esc(x.name)+'</button>').join('');
+    $('topics').innerHTML=cur.topics.map(t=>'<button class="topic"'+(t.soon?' disabled':' data-topic="'+esc(t.id)+'"')+'><span class="big">'+esc(t.big)+'</span><span><b>'+esc(t.name)+'</b><br><small>'+
+      (t.soon?'Hamarosan':'Ismert: '+mastery(t.keys())+'%')+'</small></span></button>').join('')}
   if(v==='vFacts'){$('fCount').textContent=S.facts.length+' / '+FACTS.length+' érdekességet gyűjtöttél össze. Minden teljesített napi cél újat hoz.';
     $('fList').innerHTML=S.facts.slice().reverse().map(i=>'<li><details><summary>'+esc(FACTS[i][0])+'</summary><p>'+esc(FACTS[i][1])+'</p></details></li>').join('')||'<li class="muted">Még nincs ilyen. Teljesítsd a mai célt!</li>'}
   if(v==='vShop'){$('buyFrz').disabled=S.pts<300||S.frz>=2;
@@ -701,7 +717,8 @@ function render(v){
     $('pHard').innerHTML=hard.map(([k,s])=>{const t=k[0]==='w'?k.slice(2):k[0]==='f'?FORMS[+k.slice(2)][2]:full(SZ[+k.slice(2)][0]);
       return'<li>'+esc(t)+' <span class="muted">– '+s.w+' hiba</span></li>'}).join('')||'<li class="muted">Még nincs elég adat.</li>'}
 }
-document.querySelectorAll('.topic[data-topic]').forEach(b=>b.addEventListener('click',()=>startRound(b.dataset.topic)));
+$('topics').addEventListener('click',e=>{const b=e.target.closest('.topic[data-topic]');if(b)startRound(b.dataset.topic)});
+$('subj').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;S.subj=b.dataset.s;save();render('vHome')});
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
 $('quit').addEventListener('click',()=>show('vHome'));
 $('again').addEventListener('click',()=>startRound(R.topic));
