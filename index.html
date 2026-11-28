@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2a56c6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HA felvételi">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>HA felvételi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: játékos, bátorító – mint egy pixeles játék menüje
+   IDEA: kocka-világ: lapisz-kék blokkokból rakott háttér, szürke „leltár” panelek, vésett gombok
+   PICTURE: maga a feladatkártya, nagy pixelbetűkkel középen
+   COLOUR/TYPE: lapiszkék alap, gyémántkék kiemelés, smaragdzöld jó, vörös rossz; Pixelify Sans + Nunito
+   LAYOUT: egy oszlop, telefonra, alul fülsor */
+:root{color-scheme:light dark;
+--bg1:light-dark(#2a56c6,#0d1b45);--bg2:light-dark(#2449ad,#0b173b);--bg3:light-dark(#3364d8,#112254);
+--panel:light-dark(#c6c6c6,#3b3d45);--hi:light-dark(#ffffff,#5c5f6b);--lo:light-dark(#555555,#16171c);
+--ink:light-dark(#1f1f1f,#f2f2f2);--mute:light-dark(#4a4a4a,#b9bcc8);--slot:light-dark(#8b8b8b,#25262c);
+--blue:#2f5fd0;--bluehi:#7aa0ff;--bluelo:#173383;--dia:#4ee6e6;--green:#1fa34a;--greenhi:#6fe08f;--greenlo:#0e5a26;
+--red:#c42121;--redhi:#ff7070;--redlo:#6a0f0f;--gold:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;background-color:var(--bg1);
+background-image:linear-gradient(45deg,var(--bg2) 25%,transparent 25%,transparent 75%,var(--bg2) 75%),linear-gradient(45deg,var(--bg3) 25%,transparent 25%,transparent 75%,var(--bg3) 75%);
+background-size:32px 32px;background-position:0 0,16px 16px;image-rendering:pixelated}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 96px}
+h1,h2,h3{font-family:'Pixelify Sans',monospace;line-height:1.05;margin:0;font-weight:700}
+h1{font-size:30px;color:#fff;text-shadow:3px 3px 0 var(--bluelo)}
+h2{font-size:26px}
+h3{font-size:20px}
+.px{border:4px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);outline:3px solid #000}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.top h3{color:#fff}
+.chips{display:flex;gap:8px}
+.chip{display:flex;align-items:center;gap:5px;background:var(--slot);color:#fff;font-family:'Pixelify Sans',monospace;font-weight:700;font-size:17px;padding:3px 8px;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);white-space:nowrap;text-shadow:2px 2px 0 #000}
+.chip svg{width:20px;height:20px;shape-rendering:crispEdges}
+.card{background:var(--panel);border:4px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);outline:3px solid #000;padding:16px;margin:0 3px 18px}
+.meter{margin:10px 0}
+.meter .lab{display:flex;justify-content:space-between;font-weight:800;font-size:15px}
+.bar{height:16px;background:#1b1b1b;border:3px solid #000;margin-top:4px;position:relative}
+.bar i{display:block;height:100%;background:linear-gradient(var(--bluehi) 0 30%,var(--blue) 30%);transition:width .4s}
+.bar.ok i{background:linear-gradient(var(--greenhi) 0 30%,var(--green) 30%)}
+.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 3px),#000 calc(10% - 3px) 10%)}
+.status{margin-top:8px;font-weight:800}
+.status.done{color:var(--green)}
+.topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 3px}
+.topic{background:var(--panel);border:4px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);outline:3px solid #000;padding:12px;text-align:left;min-height:130px;display:flex;flex-direction:column;justify-content:space-between}
+.topic:active{border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+.topic .big{font-family:'Pixelify Sans',monospace;font-weight:700;font-size:32px;color:var(--blue);line-height:1;text-shadow:2px 2px 0 var(--bluehi)}
+.topic small{color:var(--mute);font-weight:800}
+.topic[disabled]{opacity:.55;cursor:default}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:4px solid #000;display:flex;justify-content:center;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.nav button{flex:1;max-width:140px;background:var(--slot);color:#fff;border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:6px 2px;font-family:'Pixelify Sans',monospace;font-weight:700;font-size:15px;min-height:48px;text-shadow:2px 2px 0 #000}
+.nav button.on{background:var(--blue);border-color:var(--bluehi) var(--bluelo) var(--bluelo) var(--bluehi)}
+.q{text-align:center;padding:22px 16px}
+.q .kind{color:var(--mute);font-weight:800;font-size:15px}
+.q .word{font-family:'Pixelify Sans',monospace;font-size:clamp(36px,11vw,54px);font-weight:700;margin:14px 0;line-height:1.1;overflow-wrap:anywhere}
+.q .sent{font-size:22px;font-weight:800;margin:14px 0;line-height:1.35}
+.blank{display:inline-block;min-width:1.3em;border-bottom:5px solid var(--blue);color:var(--blue)}
+.opts{display:grid;gap:12px;margin-top:12px}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{background:var(--slot);color:#fff;border:4px solid;border-color:#c9c9c9 #3a3a3a #3a3a3a #c9c9c9;outline:3px solid #000;padding:12px;font-weight:800;font-size:19px;min-height:56px;text-shadow:2px 2px 0 #3f3f3f}
+.opts.two .opt{font-family:'Pixelify Sans',monospace;font-size:34px;padding:8px}
+.opt:active{border-color:#3a3a3a #c9c9c9 #c9c9c9 #3a3a3a}
+.opt.right{background:var(--green);border-color:var(--greenhi) var(--greenlo) var(--greenlo) var(--greenhi)}
+.opt.wrong{background:var(--red);border-color:var(--redhi) var(--redlo) var(--redlo) var(--redhi);text-decoration:line-through}
+.opt[disabled]{cursor:default}
+.fb{margin-top:16px;padding:12px 14px;font-weight:700;text-align:left;border:3px solid #000}
+.fb.ok{background:light-dark(#d4f5de,#173a22);color:light-dark(#0e5a26,#8ff0ad)}
+.fb.no{background:light-dark(#fbe0e0,#3d1717)}
+.fb b{font-weight:800}
+.fb .tip{display:block;margin-top:6px;color:var(--ink)}
+.btn{display:block;width:100%;background:var(--blue);color:#fff;border:4px solid;border-color:var(--bluehi) var(--bluelo) var(--bluelo) var(--bluehi);outline:3px solid #000;padding:12px;font-family:'Pixelify Sans',monospace;font-weight:700;font-size:21px;min-height:56px;margin-top:16px;text-shadow:2px 2px 0 var(--bluelo)}
+.btn:active{border-color:var(--bluelo) var(--bluehi) var(--bluehi) var(--bluelo)}
+.btn.ghost{background:var(--slot);border-color:#c9c9c9 #3a3a3a #3a3a3a #c9c9c9;text-shadow:2px 2px 0 #3f3f3f}
+.btn[disabled]{opacity:.45}
+.dots{display:flex;gap:4px;justify-content:center;margin:4px 0 12px;flex-wrap:wrap}
+.dots i{width:20px;height:12px;background:#1b1b1b;border:2px solid #000}
+.dots i.r{background:var(--green)}.dots i.w{background:var(--red)}.dots i.c{background:var(--dia)}
+.qtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.x{background:var(--slot);color:#fff;border:3px solid;border-color:#c9c9c9 #3a3a3a #3a3a3a #c9c9c9;font-family:'Pixelify Sans',monospace;font-weight:700;padding:6px 12px;min-height:44px;text-shadow:2px 2px 0 #000}
+.combo{font-family:'Pixelify Sans',monospace;font-weight:700;color:var(--gold);text-shadow:2px 2px 0 #000;font-size:18px}
+.ov{position:fixed;inset:0;background:rgba(5,10,30,.7);display:none;align-items:center;justify-content:center;padding:18px;z-index:9}
+.ov.on{display:flex}
+.fact{background:var(--panel);padding:22px;max-width:480px;width:100%;border:4px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);outline:4px solid var(--gold);animation:pop .3s steps(4)}
+.fact .tag{display:inline-block;background:var(--gold);color:#3a2d00;font-family:'Pixelify Sans',monospace;font-weight:700;padding:3px 10px;font-size:16px;border:3px solid #000}
+.fact h2{margin:12px 0 8px}
+.fact p{margin:0;font-size:17px;font-weight:600}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.fact{animation:none}.bar i{transition:none}}
+.list{margin:0;padding:0;list-style:none}
+.list li{border-top:3px solid var(--slot);padding:10px 0}
+.list li:first-child{border-top:0}
+details summary{font-weight:800;cursor:pointer;padding:4px 0}
+details p{margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 4px;border-bottom:2px solid var(--slot);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.muted{color:var(--mute)}
+.shop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shop .btn{width:auto;margin:0;padding:8px 14px;min-height:48px;font-size:18px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.badge{background:var(--dia);color:#063b3b;font-family:'Pixelify Sans',monospace;font-weight:700;padding:5px 10px;border:3px solid #000}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>HA felvételi</h1>
+    <div class="chips">
+      <span class="chip" title="Napok sorozatban"><svg viewBox="0 0 10 10"><rect x="4" y="0" width="2" height="2" fill="#ff7a1a"/><rect x="3" y="2" width="4" height="2" fill="#ff7a1a"/><rect x="2" y="4" width="6" height="4" fill="#ff7a1a"/><rect x="3" y="8" width="4" height="2" fill="#ff7a1a"/><rect x="4" y="5" width="2" height="4" fill="#ffd23f"/></svg><span id="cStreak">0</span></span>
+      <span class="chip" title="Gyémántok (pontok)"><svg viewBox="0 0 10 10"><rect x="3" y="1" width="4" height="1" fill="#1a8f8f"/><rect x="2" y="2" width="6" height="2" fill="#4ee6e6"/><rect x="1" y="4" width="8" height="1" fill="#4ee6e6"/><rect x="2" y="5" width="6" height="1" fill="#2fbcbc"/><rect x="3" y="6" width="4" height="1" fill="#2fbcbc"/><rect x="4" y="7" width="2" height="1" fill="#1a8f8f"/><rect x="3" y="2" width="1" height="1" fill="#fff"/></svg><span id="cPts">0</span></span>
+      <span class="chip" title="Fagyasztó"><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="#9fd4ff"/><rect x="1" y="1" width="8" height="1" fill="#e6f5ff"/><rect x="1" y="1" width="1" height="8" fill="#e6f5ff"/><rect x="3" y="3" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="2" height="2" fill="#6aa8e0"/><rect x="8" y="2" width="1" height="7" fill="#6aa8e0"/></svg><span id="cFrz">0</span></span>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <section id="vHome">
+    <div class="card">
+      <h3>Mai cél</h3>
+      <div class="meter"><div class="lab"><span>Gyakorlás</span><span id="mT">0 / 10 perc</span></div><div class="bar" id="bT"><i></i></div></div>
+      <div class="meter"><div class="lab"><span>Feladatok</span><span id="mN">0 / 30</span></div><div class="bar" id="bN"><i></i></div></div>
+      <div class="meter"><div class="lab"><span>Pontosság</span><span id="mA">– (legalább 80%)</span></div><div class="bar" id="bA"><i></i></div></div>
+      <div class="status" id="status"></div>
+    </div>
+    <h3 style="margin:4px 2px 12px;color:#fff;text-shadow:2px 2px 0 #000">Mit gyakorolsz?</h3>
+    <div class="topics">
+      <button class="topic" data-topic="jly"><span class="big">j / ly</span><span><b>J vagy LY?</b><br><small id="pJly"></small></span></button>
+      <button class="topic" data-topic="sz"><span class="big">„…”</span><span><b>Szólások, közmondások</b><br><small id="pSz"></small></span></button>
+      <button class="topic" disabled><span class="big">tő+jel</span><span><b>Szóelemzés</b><br><small>Hamarosan</small></span></button>
+      <button class="topic" disabled><span class="big">1+1</span><span><b>Matek</b><br><small>Hamarosan</small></span></button>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="vQuiz" class="hide">
+    <div class="qtop"><button class="x" id="quit">✕ Kilépés</button><span class="combo" id="combo"></span></div>
+    <div class="dots" id="dots"></div>
+    <div class="card q" id="qcard"></div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="vRes" class="hide">
+    <div class="card" style="text-align:center">
+      <h2 id="rTitle"></h2>
+      <p id="rText" style="font-size:18px"></p>
+      <button class="btn" id="again">Még egy kör</button>
+      <button class="btn ghost" id="home">Vissza a főoldalra</button>
+    </div>
+  </section>
+
+  <!-- FACTS -->
+  <section id="vFacts" class="hide">
+    <div class="card"><h2>Érdekességek</h2><p class="muted" id="fCount"></p><ul class="list" id="fList"></ul></div>
+  </section>
+
+  <!-- SHOP -->
+  <section id="vShop" class="hide">
+    <div class="card">
+      <h2>Bolt</h2>
+      <p class="muted">Ha egy nap kimarad, a fagyasztó megmenti a sorozatodat. Egyszerre legfeljebb 2 lehet nálad.</p>
+      <div class="shop"><span><b>Fagyasztó</b><br><span class="muted">300 gyémánt</span></span><button class="btn" id="buyFrz">Megveszem</button></div>
+      <p id="shopMsg" class="status"></p>
+    </div>
+    <div class="card"><h3>Jelvények</h3><p class="muted">Minden 10. nap a sorozatban egy jelvényt ér.</p><div class="badges" id="badges"></div><p class="muted" id="best"></p></div>
+  </section>
+
+  <!-- PARENT -->
+  <section id="vPar" class="hide">
+    <div class="card"><h2>Szülőknek</h2><p class="muted">Az elmúlt 14 nap. A cél: 10 perc, 30 feladat és legalább 80% pontosság.</p>
+      <table><thead><tr><th>Nap</th><th>Perc</th><th>Feladat</th><th>Pontosság</th><th>Cél</th></tr></thead><tbody id="pDays"></tbody></table>
+    </div>
+    <div class="card"><h3>Amin most sokat hibázik</h3><ul class="list" id="pHard"></ul></div>
+  </section>
+</div>
+
+<nav class="nav">
+  <button data-v="vHome" class="on">Gyakorlás</button>
+  <button data-v="vFacts">Tények</button>
+  <button data-v="vShop">Bolt</button>
+  <button data-v="vPar">Szülőknek</button>
+</nav>
+
+<div class="ov" id="ov"><div class="fact"><span class="tag" id="ovTag">Megérdemelted!</span><h2 id="ovQ"></h2><p id="ovA"></p><button class="btn" id="ovOk">Szuper!</button></div></div>
+
+<script>
+{
+/* ================= ADATOK ================= */
+// j/ly szólista (a feltöltött gyakorlólapok alapján)
+const WORDS=`aggály ajak ajándék ajtó ájul akadály aljas amely amelyik apály bagoly baj báj Bajkál bajnok bajor bajtárs bajusz balalajka bazsalyog befolyásol bejgli béklyó bélyeg bivaly boglya bója bojkott bojler bojt bojtár bojtorján boly bolygat bolygó bolyong bordély borjú borzadály bögöly buja bújócska bűbájos cikkely csekély cserje csermely csigolya csobolyó csuklya dajka derelye díj dölyfös dörej duhaj éghajlat éjjel-nappal eleje éljen eltévelyedés émelyeg engedély Erdély ereklye erélyes erjed esély estély esztergályos faj fájdalom fajta fáklya fehérje fej fejedelem fejezet fekély felejtés feljebb férj fogoly folyam folyékony folyó folyosó fortély fúj furulya fürj gabalyodik gálya gally gereblye Gergely gerjed gólya golyó gombolyag gomolyog gödölye gömbölyű gulya gulyás guzsaly gyapjú gyújt gyűjtemény haj hajcsár hajigál hajít hajlékony hajlítás hajnal harkály hatály héj héja hely helyesbít helyesírás helyett helyzet hólyag homály hömpölyög hullajt hülye hüvely hüvelyk ibolya idejétmúlt időjárás ifjú ifjúság íj ijed ilyen imbolyog injekció interjú Ipoly ispotály jacht jácint jajgat janicsár január járda jármű járókelő járvány játék javaslat javít jéghideg jegy jegyzék jelenet jelentés jelentős jelige jellegzetes jellem jelmez jelvény jelző jobbágy jog jóga jogász jogosítvány jogosult jószág jön jövedelem jövevény jövő jubileum juhász jut kajak kalamajka kályha karabély karéj karvaly kedély kehely keselyű kevély király kombájn konkoly konvoj korcsolya kölyök krajcár kristály kurjant kvártély lakáj lapály lejtő lojális lyuggat lyuk lyukacsos máglya máj majális majdnem majonéz mályva mély mélyedés Mihály milyen mindnyájan moly moraj mosoly muskotály muszáj műhely nadragulya nápolyi naspolya nefelejcs nej nejlon némely nyavalya nyoszolya nyújt objektív óhaj olaj olyan orjaleves Orsolya osztály ölyv páholy pajta pajtás pajzán pálya pályaudvar papagáj paraj párbaj paréj paszuly pehely pej pelyhedzik pendely persely pikkely pisztoly plebejus pocsolya pojáca pólya pöröly pufajka pulyka ragály rája rajong rajt rajz ráspoly rejtély rejtvény ricsaj rigolya robaj rojt rostély röhej saját sajog sajtó sajtóhiba sarj segély sejk sejt sekély selyem selypít seregély sikoly sirály skatulya sóhaj sólyom sompolyog sújt súly súlyos süllyed szabály szablya szajkó szakajtó szamuráj szegély székely személy szentély szenvedély szeráj szeszély szíj szilaj szipolyoz szívélyes szója szomjas sztrájk táj tájék tájfun tajga tajték talaj tályog taréj tarja tartály tavaly téboly tégely tej tekintély teljesít teljesítmény tengely terebélyes terjedelem terjeszt tévelyeg tojás tolvaj tolvajnyelv tökély tömjén trojka tuja tulajdon tulajdonos tutaj új ujjong újonc újság uszály ünnepély vaj vájár vajda vajon vajúdik vályog vályú varjú végrehajt verejték veszély vijjog viszály vőfély zaj zörej zsálya zsámoly zsindely zsivaj zsöllye`.split(/\s+/);
+
+const TV='Ha a szó j-re vagy ly-ra végződik, a -val/-vel v-je hasonul, és a j/ly megduplázódik: király + val → királlyal, olaj + val → olajjal.';
+const TF='Felszólító módban a j írásban megmarad, akkor is, ha másképp halljuk: folyik → folyjon, tanul → tanuljon.';
+const TH='Írásban megtartjuk a szótövet, pedig kiejtve összeolvad: hagy + ja → hagyja (ejtsd: haggya), tud + jon → tudjon.';
+const TK='Kiesés: néhány szóból toldalékoláskor kiesik egy magánhangzó: bagoly → baglyok, fogoly → foglyok.';
+const FORMS=[
+['király','+ -val','királlyal',['királyjal','királyal'],TV],['hely','+ -vel','hellyel',['helyjel','helyel'],TV],
+['mosoly','+ -val','mosollyal',['mosolyjal','mosojjal'],TV],['olaj','+ -val','olajjal',['olajal','olallyal'],TV],
+['tej','+ -vel','tejjel',['tejvel','tellyel'],TV],['zaj','+ -val','zajjal',['zajal','zallyal'],TV],
+['fej','+ -vel','fejjel',['fejvel','fellyel'],TV],['súly','+ -val','súllyal',['súlyjal','súlyal'],TV],
+['szabály','+ -val','szabállyal',['szabályjal','szabájjal'],TV],['osztály','+ -val','osztállyal',['osztályjal','osztájjal'],TV],
+['bagoly','+ -val','bagollyal',['bagolyjal','bagojjal'],TV],['veszély','+ -vel','veszéllyel',['veszélyjel','veszéjjel'],TV],
+['szíj','+ -val','szíjjal',['szíjal','szíllyal'],TV],['papagáj','+ -val','papagájjal',['papagájal','papagállyal'],TV],
+['talaj','+ -val','talajjal',['talajal','talallyal'],TV],['Mihály','+ -val','Mihállyal',['Mihályjal','Mihájjal'],TV],
+['Gergely','+ -vel','Gergellyel',['Gergelyjel','Gergejjel'],TV],['pisztoly','+ -val','pisztollyal',['pisztolyjal','pisztojjal'],TV],
+['díj','+ -val','díjjal',['díjal','dílyal'],TV],['baj','+ -val','bajjal',['bajal','ballyal'],TV],
+['folyik','felszólító mód: ő …','folyjon',['follyon','fojjon'],TF],['tanul','felszólító mód: ő …','tanuljon',['tanullyon','tanujjon'],TF],
+['ül','felszólító mód: ő …','üljön',['ülljön','üjjön'],TF],['száll','felszólító mód: ő …','szálljon',['szállyon','szájjon'],TF],
+['beszél','felszólító mód: ő …','beszéljen',['beszéllyen','beszéjjen'],TF],['fél','felszólító mód: ő …','féljen',['féllyen','féjjen'],TF],
+['hajol','felszólító mód: ő …','hajoljon',['hajollyon','hajojjon'],TF],['fúj','felszólító mód: ő …','fújjon',['fújon','fúllyon'],TF],
+['fáj','felszólító mód: ő …','fájjon',['fájon','fállyon'],TF],['nyúl','felszólító mód: ő …','nyúljon',['nyúllyon','nyújjon'],TF],
+['hagy','felszólító mód: ti …','hagyjátok',['haggyátok','hagyátok'],TH],['tud','felszólító mód: ő …','tudjon',['tuggyon','tugyon'],TH],
+['hisz','felszólító mód: ti …','higgyétek',['higyjétek','hidjétek'],'A hisz felszólító alakjai rendhagyók: higgyek, higgy, higgyen, higgyétek – ezt meg kell jegyezni.'],
+['bagoly','többes szám','baglyok',['bagolyok','bagjok'],TK],['fogoly','többes szám','foglyok',['fogolyok','fogjok'],TK],
+['sólyom','többes szám','sólymok',['sólyomok','sójmok'],TK],['kölyök','többes szám','kölykök',['kölyökök','köjkök'],TK],
+['ibolya','többes szám','ibolyák',['ibojják','ibolyják'],'A szó töve nem változik: ibolya → ibolyák.']
+];
+
+// Szólások, közmondások: [szöveg {hiányzó szó}, [rossz lehetőségek], jelentés]
+const SZ=[
+['Ravasz, mint a {róka}.',['nyúl','birka','tehén'],'nagyon furfangos, csalafinta'],
+['Gyáva, mint a {nyúl}.',['oroszlán','medve','farkas'],'nagyon félős'],
+['Erős, mint a {bivaly}.',['egér','csiga','veréb'],'nagyon erős'],
+['Lassú, mint a {csiga}.',['nyúl','mókus','gepárd'],'nagyon lassú'],
+['Szegény, mint a templom {egere}.',['kutyája','harangja','macskája'],'nagyon szegény'],
+['Hallgat, mint a {sír}.',['rádió','harang','patak'],'semmit sem árul el, egy szót sem szól'],
+['Éhes, mint a {farkas}.',['bárány','csiga','pillangó'],'nagyon éhes'],
+['Szorgalmas, mint a {hangya}.',['tücsök','lajhár','macska'],'sokat és kitartóan dolgozik'],
+['Alszik, mint a {bunda}.',['madár','szél','patak'],'mélyen, mozdulatlanul alszik'],
+['Sápadt, mint a {fal}.',['paradicsom','tűz','kályha'],'nagyon sápadt, falfehér'],
+['Szelíd, mint a {bárány}.',['farkas','tigris','darázs'],'nagyon szelíd, jámbor'],
+['Makacs, mint az {öszvér}.',['bárány','galamb','cica'],'nagyon konok, nem enged'],
+['Büszke, mint a {páva}.',['veréb','kacsa','csirke'],'nagyon büszke, szeret mutatkozni'],
+['Egészséges, mint a {makk}.',['gomba','levél','cseresznye'],'teljesen egészséges'],
+['Áll, mint a {cövek}.',['szél','patak','labda'],'mozdulatlanul áll'],
+['Él, mint Marci {Hevesen}.',['Pesten','Szegeden','Győrben'],'gondtalanul, jól él'],
+['Vág az esze, mint a {borotva}.',['kalapács','seprű','kanál'],'nagyon okos, gyorsan gondolkodik'],
+['Úgy néz, mint {borjú} az új kapura.',['macska','liba','kakas'],'értetlenül bámul'],
+['Úgy fut, mint akit {puskából} lőttek ki.',['kosárból','zsákból','ágyból'],'nagyon gyorsan fut'],
+['Hasonlítanak, mint két {tojás}.',['labda','kő','cipő'],'szinte teljesen egyformák'],
+['Úgy élnek, mint a kutya meg a {macska}.',['egér','nyúl','ló'],'állandóan veszekednek'],
+['Mint derült égből a {villámcsapás}.',['hóesés','napsütés','szivárvány'],'teljesen váratlanul'],
+['Úgy ismeri, mint a {tenyerét}.',['cipőjét','könyvét','kabátját'],'nagyon jól ismeri'],
+['Kilenc élete van, mint a {macskának}.',['kutyának','egérnek','lónak'],'nagyon szívós, mindent túlél'],
+['Bakot {lő}.',['fog','fej','ugrat'],'hibát követ el, téved'],
+['{Lóvá} tesz valakit.',['Kecskévé','Kutyává','Birkává'],'becsap, rászed valakit'],
+['{Fűbe} harap.',['Almába','Kőbe','Fába'],'meghal, elpusztul'],
+['{Vaj} van a fején.',['Méz','Sajt','Tej'],'valami rosszat tett, bűnös'],
+['Kilóg a {lóláb}.',['kutyafül','macskafarok','tehénszarv'],'kiderül a csalás, a rossz szándék'],
+['Falra hányt {borsó}.',['bab','kukorica','rizs'],'hiábavaló beszéd, nem fogad szót'],
+['Két legyet üt egy {csapásra}.',['ugrásra','lépésre','szóra'],'egyszerre két célt ér el'],
+['{Kosarat} kap.',['Zsákot','Ládát','Vödröt'],'elutasítják'],
+['{Fülön} csíp valakit.',['Orron','Hajon','Kézen'],'rajtakapja valamin'],
+['{Lába} kel valaminek.',['Keze','Feje','Szárnya'],'eltűnik, ellopják'],
+['Töri a {fejét}.',['kezét','lábát','szívét'],'sokat gondolkodik valamin'],
+['Kimutatja a foga {fehérjét}.',['feketéjét','pirosát','sárgáját'],'kiderül, milyen rossz is valójában'],
+['Hegyezi a {fülét}.',['orrát','szemét','száját'],'figyelmesen hallgatózik'],
+['Nagy fába vágja a {fejszéjét}.',['kalapácsát','kését','ollóját'],'nehéz feladatba kezd'],
+['Szemet {huny} valami fölött.',['nyit','dörzsöl','mereszt'],'elnézi, nem bünteti'],
+['{Bolhát} tesz a fülébe.',['Legyet','Hangyát','Szúnyogot'],'gyanút, nyugtalanító gondolatot ébreszt benne'],
+['Eső után {köpönyeg}.',['kalap','sapka','kesztyű'],'elkésett segítség'],
+['{Kákán} is csomót keres.',['Kötélen','Fonalon','Cérnán'],'mindenben hibát talál'],
+['A {hóna} alá nyúl.',['feje','lába','háta'],'segít neki, támogatja'],
+['{Kútba} esik a terv.',['Tóba','Folyóba','Gödörbe'],'meghiúsul, nem valósul meg'],
+['Fején találja a {szöget}.',['kalapácsot','csavart','deszkát'],'pontosan eltalálja a lényeget'],
+['Égnek áll a {haja}.',['füle','orra','keze'],'nagyon megijed vagy felháborodik'],
+['A {kisujját} sem mozdítja.',['fülét','orrát','térdét'],'semmit sem tesz'],
+['{Kenyérre} lehet kenni.',['Tányérra','Falra','Asztalra'],'nagyon kedves, engedékeny'],
+['Elveszti a {fejét}.',['cipőjét','kabátját','táskáját'],'megzavarodik, pánikba esik'],
+['Lógatja az {orrát}.',['fülét','lábát','kezét'],'szomorú, lehangolt'],
+['Hosszú {lére} ereszti.',['kötélre','pórázra','útra'],'feleslegesen hosszan beszél'],
+['Ég és {föld} a különbség.',['tenger','víz','levegő'],'óriási a különbség'],
+['Rossz {fát} tesz a tűzre.',['követ','papírt','szenet'],'rosszat csinál, csínyt követ el'],
+['{Bagoly} mondja verébnek, hogy nagyfejű.',['Galamb','Holló','Sas'],'aki mást szid, maga is ugyanolyan'],
+['Felkopik az {álla}.',['orra','füle','foga'],'éhes marad, nem kap enni'],
+['Nem esik messze az {alma} a fájától.',['körte','dió','szilva'],'a gyerek hasonlít a szüleire'],
+['Addig üsd a {vasat}, amíg meleg.',['követ','fát','tésztát'],'ki kell használni a jó alkalmat'],
+['Ajándék {lónak} ne nézd a fogát.',['tehénnek','kutyának','macskának'],'az ajándékot nem illik kritizálni'],
+['Lassan {járj}, tovább érsz.',['fuss','ugorj','ülj'],'a megfontolt haladás célravezetőbb a kapkodásnál'],
+['Sok {lúd} disznót győz.',['tyúk','kacsa','birka'],'sokan együtt az erősebbet is legyőzik'],
+['Ki korán kel, {aranyat} lel.',['kenyeret','cipőt','pénzt'],'a szorgalom meghozza a jutalmát'],
+['Madarat {tolláról}, embert barátjáról.',['csőréről','lábáról','hangjáról'],'az embert a barátai alapján lehet megítélni'],
+['Aki másnak {vermet} ás, maga esik bele.',['kutat','lyukat','árkot'],'aki másnak rosszat akar, maga jár pórul'],
+['Néma gyereknek {anyja} sem érti a szavát.',['apja','tanára','testvére'],'aki nem mondja el, mit szeretne, nem is kaphatja meg'],
+['Kutyából nem lesz {szalonna}.',['kolbász','sonka','hurka'],'a rossz természet nem változik meg'],
+['Kétszer ad, ki {gyorsan} ad.',['lassan','sokat','ritkán'],'a gyors segítség kétszer annyit ér'],
+['Ki mint vet, úgy {arat}.',['eszik','alszik','főz'],'tetteink következményeit nekünk kell viselnünk'],
+['Egy {fecske} nem csinál nyarat.',['veréb','rigó','gólya'],'egyetlen jel még nem biztos bizonyíték'],
+['Vak {tyúk} is talál szemet.',['kacsa','liba','galamb'],'néha a tudatlannak is szerencséje van'],
+['Jobb ma egy veréb, mint holnap egy {túzok}.',['sas','hattyú','páva'],'jobb a biztos kevés, mint a bizonytalan sok'],
+['Nem zörög a {haraszt}, ha a szél nem fújja.',['kapu','ablak','ajtó'],'minden szóbeszédnek van valami alapja'],
+['Lassú {víz} partot mos.',['szél','eső','homok'],'a csendes, kitartó munka is nagy hatású lehet'],
+['Beszélni ezüst, hallgatni {arany}.',['vas','réz','gyémánt'],'sokszor jobb nem megszólalni'],
+['Aki keres, az {talál}.',['elveszít','eltéved','elalszik'],'a kitartó keresés eredményt hoz'],
+['Aki mer, az {nyer}.',['veszít','fél','fut'],'a bátorság eredményt hoz'],
+['Mindenütt jó, de legjobb {otthon}.',['iskolában','nyaraláson','boltban'],'az otthon a legkedvesebb hely'],
+['Az okos enged, {szamár} szenved.',['ló','kecske','birka'],'a bölcs ember nem makacskodik'],
+['Kicsi a {bors}, de erős.',['mák','dió','borsó'],'a kicsi is lehet erős és ügyes'],
+['Nem mind {arany}, ami fénylik.',['ezüst','gyémánt','üveg'],'a látszat csalhat'],
+['Éhes disznó {makkal} álmodik.',['almával','kenyérrel','dióval'],'mindenki arról álmodik, ami hiányzik neki'],
+['Több nap, mint {kolbász}.',['szalonna','kenyér','sonka'],'lesz még alkalom (visszavágni vagy viszonozni)'],
+['{Rend} a lelke mindennek.',['Csend','Pénz','Zene'],'a rend mindennek az alapja'],
+['Hazug embert hamarabb utolérik, mint a sánta {kutyát}.',['macskát','lovat','csigát'],'a hazugság hamar kiderül']
+];
+
+SZ.push(
+['Madarat lehet vele {fogatni}.',['etetni','tanítani','hívni'],'nagyon boldog, mindennek örül'],
+['{Ágyúval} lő verébre.',['Puskával','Csúzlival','Íjjal'],'kis dologra túl nagy erőt, eszközt használ'],
+['Kígyót melenget a {keblén}.',['kezén','hátán','ölében'],'olyannak segít, aki hálátlan lesz, és még árt is neki'],
+['Ritka, mint a fehér {holló}.',['galamb','liba','hattyú'],'nagyon ritka'],
+['Szemtelen, mint a piaci {légy}.',['méh','veréb','galamb'],'nagyon tolakodó, szemtelen'],
+['Száz szónak is egy a {vége}.',['eleje','közepe','értelme'],'röviden: a lényeg ez, kár többet beszélni'],
+['Lekapja a tíz {körméről}.',['ujjáról','hajáról','lábáról'],'alaposan leszidja'],
+['A jó {pap} holtig tanul.',['tanár','diák','orvos'],'tanulni egész életünkben kell'],
+['Ha nincs ló, jó a {szamár} is.',['kecske','tehén','kutya'],'ha nincs jobb, a kevésbé jó is megteszi'],
+['Addig nyújtózkodj, ameddig a {takaród} ér.',['kezed','ágyad','szobád'],'csak annyit költs, amennyit a lehetőségeid engednek'],
+['Amelyik kutya {ugat}, az nem harap.',['alszik','fut','eszik'],'aki sokat fenyegetőzik, általában nem veszélyes'],
+['Átesik a {ló} másik oldalára.',['szekér','kerítés','asztal'],'túlzásba esik, éppen az ellenkező irányba'],
+['Túllő a {célon}.',['falon','folyón','kapun'],'túlzásba visz valamit'],
+['Valami van a {füle} mögött.',['szeme','háta','orra'],'titkol valamit, rosszat tett'],
+['{Szórja} a pénzt.',['Gyűjti','Számolja','Rejti'],'pazarol, könnyelműen költ'],
+['Az {orránál} fogva vezeti.',['kezénél','fülénél','hajánál'],'becsapja, kénye-kedve szerint irányítja'],
+['Nagy {lábon} él.',['kézen','fejjel','szívvel'],'fényűzően, sokat költve él'],
+['A {sarkára} áll.',['lábára','fejére','székére'],'határozottan kiáll magáért, nem hagyja magát'],
+['Benne van a {csávában}.',['levesben','kútban','kosárban'],'bajban van'],
+['A {könyökén} jön ki.',['fülén','orrán','térdén'],'nagyon unja, elege van belőle'],
+['{Ujjat} húz vele.',['Kesztyűt','Kötelet','Kardot'],'összetűzésbe kerül vele, beleköt'],
+['Megette már a {kenyere} javát.',['levese','kalácsa','ebédje'],'már nem fiatal, idős'],
+['Alkalom szüli a {tolvajt}.',['királyt','tanárt','hőst'],'a kínálkozó lehetőség rosszra csábíthat'],
+['Az egyik tizenkilenc, a másik egy híján {húsz}.',['harminc','tíz','száz'],'egyik sem jobb a másiknál'],
+['Egyik kutya, másik {eb}.',['macska','farkas','róka'],'egyik sem jobb a másiknál'],
+['Kerülgeti, mint macska a forró {kását}.',['tejet','levest','teát'],'nem mer a lényegre térni, halogatja'],
+['Nyílt {kártyákkal} játszik.',['kockákkal','labdákkal','bábukkal'],'őszintén, titkolózás nélkül cselekszik'],
+['Ami a {szívén}, az a száján.',['fején','kezén','tányérján'],'őszintén kimondja, amit gondol'],
+['Megalszik a {tej} a szájában.',['víz','méz','leves'],'nagyon hallgatag, alig beszél'],
+['Fogához veri a {garast}.',['kanalat','tollat','kenyeret'],'nagyon spórolós, fukar'],
+['Akinek nem {inge}, ne vegye magára.',['kalapja','cipője','kabátja'],'akire nem vonatkozik a bírálat, ne sértődjön meg'],
+['Két {dudás} nem fér meg egy csárdában.',['hegedűs','szakács','pincér'],'két parancsolgatni akaró ember nem fér meg egy helyen'],
+['Seprűnek {ajtó} mögött a helye.',['ágy','asztal','szekrény'],'mindennek megvan a maga helye'],
+['{Arcizma} sem rezdül.',['Szemöldöke','Haja','Füle'],'nem mutatja ki az érzelmeit'],
+['Feni a {fogát} valamire.',['körmét','ceruzáját','ollóját'],'nagyon szeretné megszerezni'],
+['A haja {szála} sem görbül.',['tincse','fonata','fürtje'],'semmi baja nem esik'],
+['{Kecskére} bízza a káposztát.',['Kutyára','Macskára','Halra'],'olyanra bíz valamit, akinél nincs biztonságban'],
+['Egy {malomban} őrölnek.',['kemencében','fazékban','kertben'],'egyetértenek, ugyanazt akarják'],
+['Két malomban {őrölnek}.',['sütnek','főznek','aratnak'],'elbeszélnek egymás mellett, nem értik egymást'],
+['Megered a {nyelve}.',['keze','lába','szeme'],'beszélni kezd'],
+['Jól felvágták a {nyelvét}.',['haját','kenyerét','körmét'],'sokat és ügyesen beszél, nagyszájú'],
+['A {nyelve} hegyén van.',['fogai','szeme','keze'],'tudja, de éppen nem jut eszébe'],
+['Más galambját célozta, a magáét {lőtte}.',['fogta','etette','hívta'],'hibázott, melléfogott'],
+['A {szeme} sem áll jól.',['keze','lába','orra'],'huncut, csintalan'],
+['Leveszi róla a {kezét}.',['kalapját','szemét','kabátját'],'nem áll ki mellette, nem segíti tovább'],
+['{Nyakon} csíp.',['Orron','Hajon','Térden'],'utoléri, elkapja'],
+['{Ujjal} mutogatnak rá.',['Bottal','Kanállal','Fejjel'],'megszólják, rosszat mondanak róla'],
+['Kitették a {szűrét}.',['kalapját','cipőjét','sapkáját'],'elküldték, kitessékelték'],
+['Szedi a {sátorfáját}.',['kerítését','asztalát','függönyét'],'elköltözik, elmegy'],
+['Tejbe-{vajba} fürösztik.',['mézbe','lekvárba','sajtba'],'nagyon kényeztetik'],
+['Belenézett a tormás {fazékba}.',['kosárba','dobozba','zsákba'],'sír, könnyezik'],
+['Kocsin jött, {gyalog} megy.',['lovon','hajón','biciklin'],'elszegényedett, elszállt a reménye'],
+['Hamuba esett a {pecsenyéje}.',['kalácsa','levese','kenyere'],'kudarcot vallott, nem sikerült a terve'],
+['Három {lábon} jár.',['kézen','keréken','szárnyon'],'bottal jár, idős'],
+['Egy {fészekből} való.',['kosárból','házból','faluból'],'testvérek, egy családból valók'],
+['{Magas} lóról beszél.',['Kicsi','Fehér','Gyors'],'nagyképűen, lekezelően beszél'],
+['{Cserben} hagyja.',['Kertben','Fában','Ládában'],'magára hagyja, amikor szüksége lenne rá'],
+['Kinyílik a {csipája}.',['szája','keze','füle'],'elbízza magát, szemtelenné válik'],
+['A napnak {gyertyával} világít.',['lámpával','tükörrel','gyufával'],'olyat magyaráz, ami teljesen nyilvánvaló'],
+['Egy {csónakban} eveznek.',['kádban','teknőben','hordóban'],'közös a sorsuk'],
+['Egy {húron} pendülnek.',['dobon','sípon','harangon'],'egyformán gondolkodnak, egyetértenek'],
+['Egy {gyékényen} árulnak.',['asztalon','szőnyegen','padon'],'összetartanak, gyakran rossz ügyben'],
+['Egy {követ} fújnak.',['sípot','dalt','lufit'],'összejátszanak, összefognak valami ellen'],
+['{Foga} van az időnek.',['Szeme','Keze','Füle'],'csípős hideg van'],
+['Beletörik a {foga} valamibe.',['keze','körme','kése'],'nem sikerül neki, kudarcot vall'],
+['Megakad a {szeme} valakin.',['keze','lába','kalapja'],'felfigyel valakire'],
+['Keresztben áll a {szeme}.',['lába','keze','haja'],'nagyon álmos vagy részeg'],
+['Úgy vigyáz rá, mint a szeme {fényére}.',['színére','sarkára','pillájára'],'nagy szeretettel, gondosan őrzi'],
+['{Kereket} old.',['Csomót','Kötelet','Láncot'],'megszökik, elmenekül'],
+['Nincs ki a négy {kereke}.',['lába','sarka','foga'],'nem teljesen normális, furcsán viselkedik'],
+['Nem látja a {fától} az erdőt.',['bokortól','fűtől','levéltől'],'a sok apróság miatt nem veszi észre a lényeget'],
+['Addig jár a {korsó} a kútra, míg el nem törik.',['vödör','kanna','pohár'],'aki sokat kockáztat, egyszer pórul jár'],
+['{Vérszemet} kapott.',['Fülvért','Szájízt','Kézfejet'],'felbátorodott, és mohó, szemtelen lett'],
+['Amilyen a {mosdó}, olyan a törölköző.',['kád','szappan','fürdő'],'ahogy bánsz másokkal, úgy bánnak veled'],
+['Amilyen az adjonisten, olyan a {fogadjisten}.',['jónapot','viszlát','köszönöm'],'ahogy köszönsz, viselkedsz, úgy felelnek neked'],
+['{Bújja} a könyvet.',['Dobja','Tépi','Rejti'],'nagyon szeret olvasni'],
+['Hazudik, mintha {könyvből} olvasná.',['újságból','füzetből','levélből'],'folyékonyan, gátlástalanul hazudik'],
+['Ez nekem {kínai}.',['angol','német','olasz'],'nem értek belőle semmit'],
+['Kéménybe írta {korommal}.',['krétával','tollal','tintával'],'elfelejtheti, sosem kapja vissza'],
+['Senkinek sincs a {homlokára} írva, mi lakik benne.',['kezére','hátára','ajtajára'],'nem tudhatjuk, ki mit gondol, milyen valójában'],
+['Arról hallgat az {írás}.',['ének','mese','tanár'],'erről nem tudunk semmit, nincs róla adat'],
+['Tiszta {lappal} indul.',['tollal','füzettel','ruhával'],'újrakezdheti, a korábbi hibáit nem róják fel'],
+['{Könyv} nélkül tudja.',['Kéz','Tanár','Szem'],'kívülről, fejből tudja'],
+['Eszi, nem eszi, nem kap {mást}.',['sokat','sót','vizet'],'nincs más választása'],
+['Eszi {magát}.',['kenyerét','levesét','szavát'],'rágódik, töpreng valamin'],
+['Nagy {kő} esett le a szívéről.',['fa','tégla','alma'],'megkönnyebbült'],
+['{Harapófogóval} sem lehet kihúzni belőle.',['Kanállal','Kötéllel','Csipesszel'],'semmiképp nem árulja el'],
+['Nem árul {zsákbamacskát}.',['zsákbanyulat','dobozbakutyát','kosárbacicát'],'nem titkolózik, nyíltan megmondja, mi a helyzet'],
+['Hűlt {helyét} leli.',['székét','ágyát','házát'],'már nem találja ott, eltűnt'],
+['{Vargabetűt} csinál.',['Nagybetűt','Kisbetűt','Tollbetűt'],'felesleges kitérőt tesz'],
+['Mondott szóból ért az {ember}.',['állat','kutya','fal'],'a kimondott szóból lehet megérteni, mit akar valaki'],
+['Nem enged a {negyvennyolcból}.',['harmincból','hetvenből','tizenkettőből'],'kitart az elvei, követelései mellett'],
+['Nézd meg az {anyját}, vedd el a lányát!',['apját','nagyanyját','szomszédját'],'a gyerek hasonlít a szüleire'],
+['Aki délig kutya, délután is {kutya}.',['macska','farkas','róka'],'a rossz természetű ember nem változik meg'],
+['Köti az {ebet} a karóhoz.',['lovat','kecskét','tehenet'],'makacsul ragaszkodik a magáéhoz, akkor is, ha nincs igaza'],
+['Ártatlan, mint a ma született {bárány}.',['csibe','kiscica','borjú'],'teljesen ártatlan'],
+['Csökönyös, mint a {szamár}.',['bárány','galamb','nyúl'],'nagyon makacs'],
+['A legdrágább {kincs} az egészség.',['ékszer','pénz','arany'],'az egészség mindennél többet ér'],
+['Szegény ember {vízzel} főz.',['tejjel','borral','olajjal'],'aki szegény, abból gazdálkodik, amije van'],
+['{Lóra} termett a magyar.',['Hajóra','Szekérre','Biciklire'],'a magyar ügyes lovas nép'],
+['Ég a {keze} alatt a munka.',['lába','feje','háta'],'gyorsan és ügyesen dolgozik'],
+['Megy, mint a {karikacsapás}.',['ostorcsapás','kalapácsütés','szélvész'],'gyorsan, gördülékenyen halad'],
+['Nyugtával dicsérd a {napot}.',['holdat','hetet','reggelt'],'csak akkor ítélj, ha valami már befejeződött'],
+['Evés közben jön meg az {étvágy}.',['álom','vendég','szomjúság'],'ha belekezdünk valamibe, egyre nagyobb kedvünk lesz hozzá'],
+['Tűzbe teszi érte a {kezét}.',['lábát','fejét','kalapját'],'teljesen megbízik benne, kezeskedik érte'],
+['Majd kibújik a {bőréből}.',['ruhájából','cipőjéből','kabátjából'],'nagyon izgatott, nagyon örül'],
+['Egy {bordában} szőtték őket.',['kosárban','fazékban','kemencében'],'nagyon hasonlítanak egymásra'],
+['Sír, mint a {záporeső}.',['patak','folyó','vízesés'],'keservesen sír'],
+['{Inába} száll a bátorsága.',['Fejébe','Kezébe','Szívébe'],'megijed, elveszti a bátorságát'],
+['Elmegy {Kukutyinba} zabot hegyezni.',['Pestre','Debrecenbe','Bécsbe'],'messzire elmegy, gyakran: elküldik, hogy ne zavarjon'],
+['Nincs otthon a {macska}, cincognak az egerek.',['kutya','bagoly','kakas'],'ha nincs ott, aki vigyáz, mindenki rosszalkodik'],
+['Nem tesz {lakatot} a szájára.',['kulcsot','kendőt','gombot'],'mindent kimond, nem hallgat el semmit']
+);
+// rokon jelentésű szólások: egymás jelentése ne legyen „rossz” válaszlehetőség
+const GRP={makacs:['Makacs, mint az öszvér.','Csökönyös, mint a szamár.','Köti az ebet a karóhoz.'],
+egyforma:['Az egyik tizenkilenc, a másik egy híján húsz.','Egyik kutya, másik eb.','Hasonlítanak, mint két tojás.','Egy bordában szőtték őket.'],
+egyetert:['Egy malomban őrölnek.','Egy húron pendülnek.','Egy gyékényen árulnak.','Egy követ fújnak.','Egy csónakban eveznek.'],
+csal:['Lóvá tesz valakit.','Az orránál fogva vezeti.'],szulo:['Nem esik messze az alma a fájától.','Nézd meg az anyját, vedd el a lányát!'],
+valtozik:['Kutyából nem lesz szalonna.','Aki délig kutya, délután is kutya.'],
+hallgat:['Hallgat, mint a sír.','Megalszik a tej a szájában.','Harapófogóval sem lehet kihúzni belőle.','Beszélni ezüst, hallgatni arany.'],
+viszonoz:['Amilyen a mosdó, olyan a törölköző.','Amilyen az adjonisten, olyan a fogadjisten.','Ki mint vet, úgy arat.'],
+oszinte:['Nyílt kártyákkal játszik.','Ami a szívén, az a száján.','Nem árul zsákbamacskát.','Nem tesz lakatot a szájára.'],
+fel:['Inába száll a bátorsága.','Gyáva, mint a nyúl.','Égnek áll a haja.'],tulzas:['Ágyúval lő verébre.','Túllő a célon.','Átesik a ló másik oldalára.'],
+kudarc:['Hamuba esett a pecsenyéje.','Beletörik a foga valamibe.','Kútba esik a terv.'],szegeny:['Szegény, mint a templom egere.','Kocsin jött, gyalog megy.','Szegény ember vízzel főz.'],
+idos:['Megette már a kenyere javát.','Három lábon jár.'],orul:['Madarat lehet vele fogatni.','Majd kibújik a bőréből.'],
+elmegy:['Szedi a sátorfáját.','Kereket old.','Kitették a szűrét.','Elmegy Kukutyinba zabot hegyezni.','Hűlt helyét leli.'],
+gyors:['Megy, mint a karikacsapás.','Ég a keze alatt a munka.','Úgy fut, mint akit puskából lőttek ki.','Fürge, mint a mókus.'],
+sir:['Belenézett a tormás fazékba.','Sír, mint a záporeső.'],hazug:['Hazug embert hamarabb utolérik, mint a sánta kutyát.','Hazudik, mintha könyvből olvasná.'],
+vagy:['Feni a fogát valamire.','Éhes disznó makkal álmodik.'],bunos:['Vaj van a fején.','Valami van a füle mögött.','Kilóg a lóláb.'],
+csintalan:['A szeme sem áll jól.','Rossz fát tesz a tűzre.'],hiba:['Bakot lő.','Más galambját célozta, a magáét lőtte.'],
+nemsegit:['Cserben hagyja.','Leveszi róla a kezét.'],szemtelen:['Kinyílik a csipája.','Vérszemet kapott.','Szemtelen, mint a piaci légy.'],
+nagykepu:['Magas lóról beszél.','Büszke, mint a páva.'],nyilvanvalo:['A napnak gyertyával világít.'],
+kitart:['Nem enged a negyvennyolcból.','A sarkára áll.','Áll, mint a cövek.'],nehez:['Nagy fába vágja a fejszéjét.'],
+lehetoseg:['Addig üsd a vasat, amíg meleg.','Addig nyújtózkodj, ameddig a takaród ér.'],kockazat:['Addig jár a korsó a kútra, míg el nem törik.','Alkalom szüli a tolvajt.'],
+eltunik:['Lába kel valaminek.','Hűlt helyét leli.'],okos:['Vág az esze, mint a borotva.','Jól felvágták a nyelvét.'],
+szid:['Lekapja a tíz körméről.','Kígyót-békát kiabál rá.','Ujjal mutogatnak rá.'],tanul:['A jó pap holtig tanul.','Bújja a könyvet.','Könyv nélkül tudja.'],
+nemtud:['Arról hallgat az írás.','Senkinek sincs a homlokára írva, mi lakik benne.','Ez nekem kínai.'],
+jo:['Él, mint Marci Hevesen.','Nagy lábon él.','Tejbe-vajba fürösztik.'],gondolkodik:['Töri a fejét.','Eszi magát.','A nyelve hegyén van.'],
+ritka:['Ritka, mint a fehér holló.'],megkonnyebbul:['Nagy kő esett le a szívéről.'],ved:['Úgy vigyáz rá, mint a szeme fényére.','Tűzbe teszi érte a kezét.']};
+const GOF={};for(const g in GRP)for(const t of GRP[g])GOF[t]=g;
+
+// Érdekességek
+const FACTS=[
+['Miért nem fázik a pingvin lába a jégen?','A lábába menő meleg vér erei szorosan a visszafelé jövő hideg vér erei mellett futnak. A meleg vér útközben átadja a hőjét a hidegnek, így a láb csak alig van fagypont fölött – kevés hőt veszít, mégsem fagy meg.'],
+['Mennyire forró egy villám?','Egy villám csatornája kb. 30 000 °C-os – ez nagyjából ötször melegebb, mint a Nap felszíne!'],
+['Hány szíve van a polipnak?','Három! Kettő a kopoltyúkhoz pumpálja a vért, egy pedig a test többi részébe. A vére ráadásul kék, mert réz van benne, nem vas.'],
+['Megromolhat a méz?','Szinte soha. Egyiptomi sírokban több ezer éves mézet találtak, ami még mindig ehető volt. A méz annyira cukros és kevés benne a víz, hogy a baktériumok nem élnek meg benne.'],
+['Miért maradnak meg a lábnyomok a Holdon?','A Holdon nincs levegő, így szél és eső sincs, ami eltüntetné őket. Az űrhajósok lábnyomai akár millió évig is megmaradhatnak.'],
+['Hol hosszabb egy nap, mint egy év?','A Vénuszon! Egyszer kb. 243 földi nap alatt fordul meg a tengelye körül, a Nap körül viszont 225 nap alatt ér körbe.'],
+['Mi volt előbb a Földön: a cápa vagy a fa?','A cápa! Cápák már kb. 450 millió éve élnek, a fák csak kb. 385 millió éve jelentek meg.'],
+['Kinek az ujjlenyomata hasonlít a miénkre?','A koaláé! Annyira hasonlít az emberére, hogy mikroszkóp alatt is nehéz megkülönböztetni.'],
+['Miért rózsaszín a flamingó?','A táplálékától! Apró rákokat és algákat eszik, amelyekben rózsaszín-narancs festékanyagok vannak. A fiókák még szürkék.'],
+['Mennyi idő alatt ér ide a napfény?','Kb. 8 perc 20 másodperc alatt. Vagyis amikor a Napra nézel, úgy látod, ahogy 8 perccel korábban volt.'],
+['Mi van a teve púpjában?','Nem víz, hanem zsír! Ebből él, ha sokáig nem talál ennivalót. Ha sokat koplal, a púpja összeesik.'],
+['Tud ugrani az elefánt?','Nem! A lábai úgy vannak felépítve, hogy egyszerre mind a négy nem tud elemelkedni a földtől.'],
+['Melyik madár tud hátrafelé repülni?','A kolibri! A szárnyával másodpercenként akár 50-80-szor is csap, és úgy tud lebegni, mint egy helikopter.'],
+['Mekkora a kék bálna szíve?','Kb. 180 kilogramm. A kék bálna a valaha élt legnagyobb állat – nagyobb, mint a legnagyobb dinoszauruszok.'],
+['Mennyit nyom egy felhő?','Egy közepes gomolyfelhőben kb. 500 tonna víz van – annyi, mint 100 elefánt! Azért nem esik le, mert apró cseppekből áll, és a felszálló meleg levegő tartja fenn.'],
+['Miért hatágú minden hópehely?','Mert a vízmolekulák fagyáskor hatszöges mintába rendeződnek. Ezért minden hópehely hatágú – de nincs két teljesen egyforma.'],
+['Miért sós a tenger?','A folyók a kőzetekből kioldott sót szállítják a tengerbe. A víz elpárolog, a só viszont ott marad – így évmilliók alatt egyre sósabb lett.'],
+['Miért kék az ég?','A napfényben minden szín benne van. A levegő a kék fényt sokkal jobban szétszórja, mint a pirosat, ezért bárhová nézel az égen, kéket látsz.'],
+['Miért vörös a naplemente?','Este a fény ferdén, sokkal hosszabb úton jön át a levegőn. A kék fény útközben szétszóródik, és csak a piros, narancs fény ér el a szemünkig.'],
+['Milyen alakú valójában a szivárvány?','Kör alakú! A földről csak a felét látjuk, de repülőből néha a teljes kört is meg lehet pillantani.'],
+['Érzi a macska az édes ízt?','Nem! A macskáknak nincs működő édes-íz érzékelőjük, ezért a süti nem is vonzza őket.'],
+['Mennyivel jobb a kutya szaglása?','Több tízezerszer érzékenyebb a miénknél. A kutya azt is ki tudja szagolni, merre ment valaki órákkal korábban.'],
+['Hol van a tücsök füle?','A lábán! A mellső lábán van egy apró hártya, azzal hall. A ciripelést a szárnyai összedörzsölésével adja ki.'],
+['Miért forgatja a fejét a bagoly?','Mert a szemét nem tudja mozgatni! Ezért a fejét fordítja el – akár 270 fokban, majdnem teljesen körbe.'],
+['Igaz, hogy a csillagokat a múltban látjuk?','Igen! Egyes csillagok fénye sok ezer évig utazik, mire ideér. Lehet, hogy egy csillag, amit ma látsz, már nem is létezik.'],
+['Tökéletes gömb a Föld?','Nem, az egyenlítőnél kicsit „pocakos”. A forgás miatt ott kb. 43 km-rel nagyobb az átmérője, mint a két sark között.'],
+['Hány csontunk van?','Egy felnőttnek 206. A csecsemőknek kb. 300 csontjuk és porcuk van – ezek egy része később összenő.'],
+['Miért nem emészti meg magát a gyomrunk?','A gyomorsav olyan erős, hogy a fémet is marja. A gyomor fala ezért vastag nyálkaréteggel védekezik, és a belső bélése néhány naponta megújul.'],
+['Miért nem fagy be a tó fenékig?','A víz 4 °C-on a legnehezebb, ezért az lesüllyed az aljára. A jég könnyebb, így felül úszik, és takaróként védi az alatta lévő vizet. Így a halak túlélik a telet.'],
+['Miért pattog a pattogatott kukorica?','A szem belsejében egy kis víz van. Melegítéskor gőzzé válik, a nyomás nő, végül szétrobbantja a héjat, és a keményítő habként kifordul.'],
+['Miért könnyezünk hagymapucoláskor?','A hagyma vágásakor egy csípős gáz keletkezik. Ez a szemünkbe jutva irritál, ezért a szem könnyekkel próbálja kimosni.'],
+['Miért csíp a csalán?','A levelein apró, üvegszerű szőrök vannak. Ha hozzáérsz, a hegyük letörik, és mint egy injekciós tű, csípős anyagot juttatnak a bőrödbe.'],
+['Miért ráncos az ujjunk a fürdőkádban?','A tudósok szerint ezt az idegrendszer csinálja szándékosan: a ráncos ujjbeggyel valószínűleg jobban meg tudjuk fogni a vizes, csúszós tárgyakat.'],
+['Miért látjuk előbb a villámot, mint halljuk a dörgést?','A fény sokkal gyorsabb a hangnál. Számold meg a másodperceket a villám és a dörgés között, és oszd el hárommal – ennyi kilométerre van a vihar.'],
+['Radioaktív a banán?','Egy nagyon kicsit igen! Káliumot tartalmaz, aminek egy része természetesen radioaktív. Ártalmatlan, de a mérőműszerek érzékelik.'],
+['A paradicsom zöldség?','A növénytan szerint gyümölcs, mert magvakat tartalmaz. Az eper viszont nem bogyó, a banán pedig az!'],
+['Dió a földimogyoró?','Nem! A földimogyoró a borsó és a bab rokona, egy hüvelyes növény. A föld alatt érik.'],
+['Mennyit bír el egy hangya?','A testsúlya akár 10–50-szeresét is. Ha ember lennél, ez olyan lenne, mintha egy autót emelnél fel.'],
+['Van agya a medúzának?','Nincs! Se agya, se szíve, se csontja, és a teste kb. 95 százaléka víz. Mégis több mint 500 millió éve él a tengerekben.'],
+['Mi történik, ha a tengeri csillag elveszti a karját?','Újranöveszti! Sőt, egyes fajoknál egyetlen levált karból egy egész új tengeri csillag is kinőhet.'],
+['Miért dobja le a gyík a farkát?','Menekülésből! A levált farok még tovább ficánkol, és elvonja a ragadozó figyelmét, a gyík pedig közben elszalad. Később új farka nő.'],
+['Csak álcázásból vált színt a kaméleon?','Nem csak! Színnel jelzi a hangulatát is, és azt, hogy fázik-e vagy melege van. Egy izgatott hím kaméleon sokkal élénkebb színű.'],
+['Ki tud bújni a teknős a páncéljából?','Nem! A páncélja a gerincéből és a bordáiból nő ki, vagyis a csontváza része.'],
+['Hány nyakcsigolyája van a zsiráfnak?','Hét – ugyanannyi, mint nekünk! Csak az ő csigolyái egyenként akár 25 centiméteresek.'],
+['Mennyi energiát használ az agyunk?','A testünk által felhasznált energia kb. 20 százalékát, pedig a testsúlyunknak csak kb. 2 százaléka.'],
+['Miért nincs hang az űrben?','A hang a levegő rezgése. Az űrben nincs levegő, ami továbbítaná, ezért ott a legnagyobb robbanás is néma.'],
+['Melyik bolygó úszna el a vízen?','A Szaturnusz! Kisebb a sűrűsége, mint a vízé, így egy elképzelhetetlenül nagy kádban elúszna.'],
+['Mi az a Nagy Vörös Folt a Jupiteren?','Egy óriási vihar, ami nagyobb az egész Földnél, és legalább 150 éve folyamatosan tombol.'],
+['Milyen színű a naplemente a Marson?','Kékes! A marsi por éppen fordítva szórja a fényt, mint a földi levegő.'],
+['Távolodik a Hold?','Igen, minden évben kb. 3,8 centiméterrel. Nagyjából olyan gyorsan, ahogy a körmöd nő.'],
+['Mennyit nyomna egy kanál neutroncsillag?','Kb. egymilliárd tonnát! A neutroncsillagok a világegyetem legsűrűbb csillagai.'],
+['Hány napfelkeltét látnak az űrhajósok naponta?','Kb. 16-ot! A Nemzetközi Űrállomás kb. 90 perc alatt kerüli meg a Földet.'],
+['Mi a közös a gyémántban és a ceruzabélben?','Mindkettő tiszta szénből áll! Csak a szénatomok másképp kapcsolódnak össze: a gyémántban nagyon erősen, a grafitban rétegesen.'],
+['Mivel ízlelnek a pillangók?','A lábukkal! Ha leszállnak egy levélre, rögtön érzik, jó-e oda petét rakni.'],
+['Hogyan alszanak a delfinek?','Fél aggyal! Az agyuk egyik fele pihen, a másik ébren van, hogy fel tudjanak úszni levegőt venni.'],
+['Miért fogják egymás kezét a tengeri vidrák?','Hogy alvás közben ne sodorja el őket egymástól a víz. Néha a hínárba is belecsavarodnak, mint egy horgonyba.'],
+['Hány gyomra van a tehénnek?','Egy, de négy részből áll. A lenyelt füvet visszaböfögi és újra megrágja – ez a kérődzés.'],
+['Hány foga van egy csigának?','Több ezer! Apró fogacskák ülnek a nyelvén, azzal reszeli le a leveleket.'],
+['Miért talál meg minket a szúnyog a sötétben?','A kilélegzett szén-dioxid és a testünk szaga alapján. És csak a nőstény szúnyog csíp: neki a petéihez kell a vér.'],
+['Hogyan mondják meg a méhek, hol van virág?','Tánccal! Egy különleges „rezgő táncot” járnak, amiből a többiek megtudják, milyen irányban és milyen messze vannak a virágok.'],
+['Mennyi mézet készít egy méh?','Élete során csak kb. egy teáskanálnyi tizenketted részét. Egy üveg mézhez több ezer méh egész élete kell.'],
+['Erősebb a pókfonál az acélnál?','A súlyához képest igen! Egy ceruzavastagságú pókselyemkötél elméletileg egy repülőgépet is megállíthatna.'],
+['Rovar a pók?','Nem! A rovaroknak 6 lába van, a pókoknak 8. A pók a skorpió rokona.'],
+['Hogyan látnak a denevérek a sötétben?','Hanggal! Magas hangokat adnak ki, és a visszaverődő visszhangból tudják, hol van egy fal vagy egy szúnyog.'],
+['Milyen gyors a gepárd?','A leggyorsabb szárazföldi állat: kb. 3 másodperc alatt gyorsul fel majdnem 100 km/h-ra – gyorsabban, mint sok autó.'],
+['Melyik a leggyorsabb állat?','A vándorsólyom! Zuhanórepülésben több mint 300 km/h-val száguld a zsákmánya felé.'],
+['Mekkora a Csendes-óceán?','Nagyobb, mint a Föld összes szárazföldje együttvéve!'],
+['Mi mélyebb a Mount Everest magasságánál?','A Mariana-árok! Kb. 11 km mély – ha a Mount Everestet beleállítanánk, a csúcsa felett még 2 km víz lenne.'],
+['Milyen mély a Balaton?','Átlagosan csak kb. 3 méter! Ezért melegszik fel olyan gyorsan nyáron, és ezért fagy be télen.'],
+['Hány országon folyik át a Duna?','Tíz országon – a Duna a világ legtöbb országát érintő folyója.'],
+['Hol lehet télen is fürödni a szabadban egy tóban?','Hévízen! Ez Európa legnagyobb természetes, fürdésre alkalmas termáltava: a vize télen sem hűl le 22 °C alá.'],
+['Hány állása van a Rubik-kockának?','Több mint 43 trillió! Rubik Ernő magyar építész találta fel 1974-ben. Ha másodpercenként egyet kipróbálnál, sokkal tovább tartana, mint amennyi idős a világegyetem.'],
+['Ki találta fel a golyóstollat?','Egy magyar: Bíró László József! Angliában ma is „biro”-nak hívják a golyóstollat.'],
+['Ki találta fel a zajtalan gyufát?','Irinyi János magyar vegyész, 1836-ban. Korábban a gyufa sercegett, pukkant, sőt néha robbant is.'],
+['Mi köze a paprikának a Nobel-díjhoz?','Szent-Györgyi Albert szegedi paprikából vonta ki nagy mennyiségben a C-vitamint, és 1937-ben Nobel-díjat kapott.'],
+['Ki találta fel a hologramot?','A magyar Gábor Dénes, aki ezért 1971-ben Nobel-díjat kapott.'],
+['Honnan tudjuk, hány éves egy fa?','Az évgyűrűiből! Minden évben egy új gyűrű nő a törzsében. Ha megszámolod, megtudod a fa korát.'],
+['Milyen öreg a legöregebb fa?','Amerikában él egy szálkásfenyő, amely kb. 4800 éves – már akkor élt, amikor az egyiptomi piramisokat építették.'],
+['Milyen gyorsan nő a bambusz?','Egyes fajtái naponta akár 90 centimétert is! Ez a világ leggyorsabban növő növénye.'],
+['Miért hullatják le a fák a leveleiket ősszel?','Vízspórolásból. Télen fagyott a talaj, a gyökér alig tud vizet felvenni, a levelek pedig sok vizet párologtatnának el.'],
+['Miért lesznek ősszel színesek a levelek?','A zöld színanyag, a klorofill lebomlik. Ilyenkor előbukkannak a levélben addig is ott lévő sárga és narancs színek.'],
+['Mik a kaktusz tüskéi?','Átalakult levelek! Így a kaktusz kevesebb vizet párologtat, és az állatok sem eszik meg.'],
+['Miért nem esik le a Hold a Földre?','Valójában folyamatosan „esik” felé! De közben olyan gyorsan halad oldalirányban, hogy mindig elvéti a Földet, és így körbe-körbe kering.'],
+['Mitől van apály és dagály?','Főleg a Hold vonzásától. A Hold maga felé húzza a tengerek vizét, ezért a víz naponta kétszer megemelkedik és lesüllyed.'],
+['Miért fáj a fejünk a jégkrémtől?','A hideg hirtelen összehúzza a szájpadlás ereit, utána pedig gyorsan kitágulnak. Ezt az agy fájdalomként érzékeli – ez az „agyfagyás”.'],
+['Tényleg a tenger zúg a kagylóban?','Nem! A kagyló a körülötted lévő zajokat visszhangozza és felerősíti. Ezért szól másképp egy csendes szobában és egy zajos helyen.'],
+['Hányat dobban a szívünk egy nap?','Kb. százezerszer! Egy élet alatt ez több mint 2,5 milliárd dobbanás.'],
+['Milyen hosszúak az ereink?','Ha az összes ered egymás után raknád, kb. 100 000 km hosszú lenne – kétszer is körbeérné a Földet!'],
+['Hány színt lát az emberi szem?','Kb. egymillió különböző színárnyalatot tudunk megkülönböztetni.'],
+['Miért van hideg a hegy tetején, pedig közelebb van a Naphoz?','A levegő a magasban ritkább, ezért kevesebb hőt tud megtartani. Minden 1000 méterrel kb. 6 fokkal hűvösebb van.'],
+['Miért nem ég meg a tűzön járó ember talpa?','A parázs rossz hővezető, és ha gyorsan lépsz, a talpad csak egy pillanatra ér hozzá. Ezért nem jut át elég hő – de soha ne próbáld ki!'],
+['Miért csillognak a macska szemei a sötétben?','A szemük hátulján egy tükröző réteg van, ami a beeső fényt még egyszer visszaveri. Így sötétben is sokkal jobban látnak.'],
+['Mi a legkeményebb anyag a testünkben?','A fogzománc! Keményebb a csontnál is.'],
+['Meddig élhet egy grönlandi cápa?','Akár 400 évig is! Ez a leghosszabb ideig élő gerinces állat, amit ismerünk.'],
+['Hány tojást rak egy tyúk egy évben?','Egy jól tojó tyúk akár 300-at is – vagyis majdnem minden napra jut egy.'],
+['Miért szürke a csiga útja után maradó csík?','Ez a nyálkája! A csiga ezen a nyálkán csúszik, ami védi a puha testét, és még egy éles késpengén is át tud mászni vele.'],
+['Hogyan lélegzik a hal a víz alatt?','A kopoltyújával! A vízben oldott oxigént szűri ki, miközben a víz átáramlik rajta.'],
+['Mi a különbség a krokodil és az aligátor között?','Az orrukról ismerheted fel: a krokodilé hegyes, V alakú, az aligátoré széles, U alakú. Csukott szájnál a krokodil alsó foga is kilátszik.'],
+['Miért van hűvös a barlangban nyáron?','A föld mélye egész évben nagyjából ugyanolyan hőmérsékletű. Ezért a barlang nyáron hűvösnek, télen melegnek tűnik.'],
+['Miért nő a jégkocka a fagyasztóban?','A víz megfagyva kitágul, kb. egytizedével nagyobb lesz. Ezért reped szét a teli üveg, ha a fagyasztóban felejted.']
+];
+
+/* ================= ÁLLAPOT ================= */
+const KEY='hafelveteli-v1';
+const blank=()=>({pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
+for(const k of Object.keys(blank()))if(S[k]===undefined)S[k]=blank()[k];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const dk=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addD=(k,n)=>{const[y,m,d]=k.split('-').map(Number);return dk(new Date(y,m-1,d+n))};
+const today=()=>{const t=dk();return S.days[t]||(S.days[t]={s:0,n:0,ok:0,goal:false,f:0,fs:0,fn:0})};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+function checkStreak(){const t=dk(),y=addD(t,-1);if(!S.last||S.last>=y)return;let k=addD(S.last,1);
+  while(k<t){if(S.frz>0){S.frz--;S.last=k}else{S.streak=0;break}k=addD(k,1)}save()}
+checkStreak();
+
+/* ================= FELADATGENERÁLÁS ================= */
+const SW={lly:'jj',jj:'lly',ly:'j',j:'ly'};
+function toks(w){const r=[],re=/lly|jj|ly|j/gi;let m;while((m=re.exec(w)))r.push({i:m.index,t:m[0].toLowerCase()});return r}
+function swapAt(w,tk){return w.slice(0,tk.i)+SW[tk.t]+w.slice(tk.i+tk.t.length)}
+const JW=WORDS.filter(w=>toks(w).length);
+const st=k=>S.items[k]||(S.items[k]={r:0,w:0,b:0});
+function weight(k){const s=S.items[k];if(!s)return 3;if(s.b===0&&s.w>0)return 6;return [6,3,2,1,.4][Math.min(s.b,4)]}
+function wpick(keys){let tot=0;const ws=keys.map(k=>{const w=weight(k);tot+=w;return w});let r=Math.random()*tot;for(let i=0;i<keys.length;i++){r-=ws[i];if(r<=0)return keys[i]}return keys[keys.length-1]}
+const hl=(w,i,len,cls)=>esc(w.slice(0,i))+'<span class="'+cls+'">'+esc(w.slice(i,i+len))+'</span>'+esc(w.slice(i+len));
+
+function genJly(){
+  const r=Math.random();
+  if(r<.25){const f=wpick(FORMS.map((_,i)=>'f:'+i)),x=FORMS[+f.slice(2)];
+    return{key:f,kind:'Hogyan írjuk helyesen?',html:'<div class="sent">'+esc(x[0])+' <span class="muted">'+esc(x[1])+'</span></div>',
+      opts:shuf([x[2],...x[3]]),ans:x[2],two:false,fb:'Helyesen: <b>'+esc(x[2])+'</b>',tip:x[4]}}
+  if(r<.45){const k=wpick(JW.map(w=>'w:'+w)),w=k.slice(2),tk=pick(toks(w)),bad=swapAt(w,tk);
+    const others=shuf(JW.filter(x=>x!==w)).slice(0,3);const opts=shuf([bad,...others]);
+    return{key:k,kind:'Melyik szó van HIBÁSAN leírva?',html:'',opts,ans:bad,two:false,
+      fb:'A hibás: <s>'+esc(bad)+'</s> – helyesen: <b>'+hl(w,tk.i,tk.t.length,'')+'</b>'}}
+  const k=wpick(JW.map(w=>'w:'+w)),w=k.slice(2),tk=pick(toks(w)),dbl=tk.t.length>2||tk.t==='jj';
+  const shown=esc(w.slice(0,tk.i))+'<span class="blank">'+(dbl?'??':'?')+'</span>'+esc(w.slice(tk.i+tk.t.length));
+  const a=tk.t.toUpperCase(),b=SW[tk.t].toUpperCase();
+  return{key:k,kind:dbl?'Dupla betű: JJ vagy LLY?':'J vagy LY?',html:'<div class="word">'+shown+'</div>',opts:shuf([a,b]),ans:a,two:true,
+    fb:'Helyesen: <b>'+hl(w,tk.i,tk.t.length,'')+'</b>'}
+}
+function full(t){return t.replace(/[{}]/g,'')}
+function genSz(){
+  const k=wpick(SZ.map((_,i)=>'s:'+i)),i=+k.slice(2),[t,ds,m]=SZ[i],word=t.match(/\{(.+?)\}/)[1],r=Math.random();
+  const fb='<b>'+esc(full(t))+'</b><span class="tip">Jelentése: '+esc(m)+'</span>';
+  if(r<.45){const html='<div class="sent">'+esc(t.split('{')[0])+'<span class="blank">&nbsp;?&nbsp;</span>'+esc(t.split('}')[1])+'</div>';
+    return{key:k,kind:'Melyik szó illik a helyére?',html,opts:shuf([word,...ds]),ans:word,two:false,fb,noTipBox:true}}
+  if(r<.8){const g=GOF[full(t)],seen=new Set([m]);const others=shuf(SZ.filter((x,j)=>j!==i&&!(g&&GOF[full(x[0])]===g)).map(x=>x[2])).filter(x=>!seen.has(x)&&seen.add(x)).slice(0,3);
+    return{key:k,kind:'Mit jelent?',html:'<div class="sent">'+esc(full(t))+'</div>',opts:shuf([m,...others]),ans:m,two:false,fb,noTipBox:true}}
+  const wrong=shuf(ds).slice(0,2).map(d=>t.replace(/\{.+?\}/,d));
+  return{key:k,kind:'Melyik a helyes alak?',html:'',opts:shuf([full(t),...wrong]),ans:full(t),two:false,fb,noTipBox:true}
+}
+const GEN={jly:genJly,sz:genSz};
+
+/* ================= KÖR ================= */
+let R=null;
+function startRound(topic){
+  R={topic,qs:[],i:0,res:[],pts:0,combo:0,re:0,cur:null,t0:0,pending:null};
+  for(let n=0;n<10;n++){let q,g=0;do{q=GEN[topic]();g++}while(g<6&&R.qs.some(x=>x.key===q.key));R.qs.push(q)}
+  show('vQuiz');renderQ();
+}
+function renderQ(){
+  const q=R.qs[R.i];R.cur=q;R.t0=Date.now();
+  $('dots').innerHTML=R.qs.map((_,j)=>'<i class="'+(R.res[j]===true?'r':R.res[j]===false?'w':j===R.i?'c':'')+'"></i>').join('');
+  $('combo').textContent=R.combo>=2?R.combo+' jó egymás után!':'';
+  $('qcard').innerHTML='<div class="kind">'+esc(q.kind)+'</div>'+q.html+
+    '<div class="opts'+(q.two?' two':'')+'">'+q.opts.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join('')+'</div><div id="fbx"></div>';
+}
+$('qcard').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');if(b&&!b.disabled)return answer(+b.dataset.j);
+  if(e.target.id==='next')next();
+});
+function answer(j){
+  const q=R.cur,ok=q.opts[j]===q.ans,d=today(),secs=Math.min(45,(Date.now()-R.t0)/1000);
+  d.s+=secs;d.n++;if(ok)d.ok++;
+  const s=st(q.key);if(ok){s.r++;s.b=Math.min(4,s.b+1)}else{s.w++;s.b=0}
+  document.querySelectorAll('.opt').forEach((el,k)=>{el.disabled=true;if(q.opts[k]===q.ans)el.classList.add('right');else if(k===j)el.classList.add('wrong')});
+  let gain=0;if(ok){R.combo++;gain=10+Math.min(R.combo-1,5)*2;R.pts+=gain;S.pts+=gain}else R.combo=0;
+  R.res[R.i]=ok;
+  if(!ok&&R.re<3&&!q.repeat){R.re++;const c=Object.assign({},q,{repeat:true,opts:shuf(q.opts)});R.qs.splice(Math.min(R.i+4,R.qs.length),0,c)}
+  const g=checkGoal();if(g)R.pending=g;
+  save();
+  $('fbx').innerHTML='<div class="fb '+(ok?'ok':'no')+'">'+(ok?'Ügyes! +'+gain+' gyémánt<br>':'')+(ok&&q.two?'':q.fb)+
+    (q.tip?'<span class="tip">Szabály: '+esc(q.tip)+'</span>':'')+'</div><button class="btn" id="next">Tovább</button>';
+  $('next').focus({preventScroll:true});
+}
+function next(){
+  if(R.pending){const p=R.pending;R.pending=null;return reward(p,next)}
+  R.i++;if(R.i<R.qs.length)return renderQ();
+  const good=R.res.filter(x=>x).length;
+  $('rTitle').textContent=good>=R.res.length*0.8?'Szép munka!':'Kész a kör!';
+  $('rText').textContent=good+' / '+R.res.length+' jó válasz · +'+R.pts+' gyémánt';
+  show('vRes');
+}
+function checkGoal(){const d=today(),acc=d.n?d.ok/d.n:0,t=dk();
+  if(!d.goal&&d.s>=600&&d.n>=30&&acc>=.8){d.goal=true;
+    if(S.last!==t){S.streak=S.last===addD(t,-1)?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak);S.pts+=50;
+      if(S.streak%10===0)S.badges.push({n:S.streak,d:t})}
+    d.f=1;d.fs=d.s;d.fn=d.n;return'goal'}
+  if(d.goal&&d.s-d.fs>=600&&d.n-d.fn>=20){d.f++;d.fs=d.s;d.fn=d.n;return'extra'}
+  return null}
+function reward(kind,after){
+  const unseen=FACTS.map((_,i)=>i).filter(i=>!S.facts.includes(i));const i=unseen.length?pick(unseen):pick(FACTS.map((_,i)=>i));
+  if(!S.facts.includes(i))S.facts.push(i);save();
+  $('ovTag').textContent=kind==='goal'?'Mai cél teljesítve! +50 gyémánt':'Újabb 10 perc – jár még egy!';
+  $('ovQ').textContent=FACTS[i][0];$('ovA').textContent=FACTS[i][1];$('ov').classList.add('on');
+  $('ovOk').onclick=()=>{$('ov').classList.remove('on');after&&after()};
+}
+
+/* ================= NÉZETEK ================= */
+function show(v){for(const s of['vHome','vQuiz','vRes','vFacts','vShop','vPar'])$(s).classList.toggle('hide',s!==v);
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v||(v!=='vFacts'&&v!=='vShop'&&v!=='vPar'&&b.dataset.v==='vHome')));
+  document.querySelector('.nav').classList.toggle('hide',v==='vQuiz');
+  render(v);window.scrollTo(0,0)}
+function mastery(keys){const n=keys.filter(k=>(S.items[k]||{}).b>=3).length;return Math.round(100*n/keys.length)}
+function render(v){
+  $('cStreak').textContent=S.streak;$('cPts').textContent=S.pts;$('cFrz').textContent=S.frz;
+  if(v==='vHome'){const d=today(),acc=d.n?Math.round(100*d.ok/d.n):0;
+    const set=(id,p,ok)=>{$(id).querySelector('i').style.width=Math.min(100,p)+'%';$(id).classList.toggle('ok',ok)};
+    $('mT').textContent=Math.floor(d.s/60)+' / 10 perc';set('bT',d.s/6,d.s>=600);
+    $('mN').textContent=d.n+' / 30';set('bN',d.n/.3,d.n>=30);
+    $('mA').textContent=d.n?acc+'% (legalább 80%)':'– (legalább 80%)';set('bA',acc,acc>=80);
+    const st=$('status');st.classList.toggle('done',d.goal);
+    st.textContent=d.goal?'Mai cél teljesítve! Minden újabb 10 perc és 20 feladat újabb érdekességet ér.':
+      (d.n>=30&&d.s>=600&&acc<80)?'Már csak a pontosságon kell javítani – figyelj jobban, és felmegy!':'Teljesítsd a mai célt, és jutalmul kapsz egy érdekességet!';
+    $('pJly').textContent='Ismert: '+mastery([...JW.map(w=>'w:'+w),...FORMS.map((_,i)=>'f:'+i)])+'%';
+    $('pSz').textContent='Ismert: '+mastery(SZ.map((_,i)=>'s:'+i))+'%'}
+  if(v==='vFacts'){$('fCount').textContent=S.facts.length+' / '+FACTS.length+' érdekességet gyűjtöttél össze. Minden teljesített napi cél újat hoz.';
+    $('fList').innerHTML=S.facts.slice().reverse().map(i=>'<li><details><summary>'+esc(FACTS[i][0])+'</summary><p>'+esc(FACTS[i][1])+'</p></details></li>').join('')||'<li class="muted">Még nincs ilyen. Teljesítsd a mai célt!</li>'}
+  if(v==='vShop'){$('buyFrz').disabled=S.pts<300||S.frz>=2;
+    $('badges').innerHTML=S.badges.map(b=>'<span class="badge">'+esc(b.n)+' nap</span>').join('')||'<span class="muted">Még nincs jelvényed.</span>';
+    $('best').textContent='Leghosszabb sorozatod: '+S.best+' nap'}
+  if(v==='vPar'){const rows=[];for(let i=0;i<14;i++){const k=addD(dk(),-i),d=S.days[k];
+      rows.push('<tr><td>'+k.slice(5).replace('-','.')+'.</td><td>'+(d?Math.round(d.s/60):0)+'</td><td>'+(d?d.n:0)+'</td><td>'+(d&&d.n?Math.round(100*d.ok/d.n)+'%':'–')+'</td><td>'+(d&&d.goal?'✓':'')+'</td></tr>')}
+    $('pDays').innerHTML=rows.join('');
+    const hard=Object.entries(S.items).filter(([,s])=>s.w>0&&s.b<2).sort((a,b)=>b[1].w-a[1].w).slice(0,12);
+    $('pHard').innerHTML=hard.map(([k,s])=>{const t=k[0]==='w'?k.slice(2):k[0]==='f'?FORMS[+k.slice(2)][2]:full(SZ[+k.slice(2)][0]);
+      return'<li>'+esc(t)+' <span class="muted">– '+s.w+' hiba</span></li>'}).join('')||'<li class="muted">Még nincs elég adat.</li>'}
+}
+document.querySelectorAll('.topic[data-topic]').forEach(b=>b.addEventListener('click',()=>startRound(b.dataset.topic)));
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+$('quit').addEventListener('click',()=>show('vHome'));
+$('again').addEventListener('click',()=>startRound(R.topic));
+$('home').addEventListener('click',()=>show('vHome'));
+$('buyFrz').addEventListener('click',()=>{if(S.pts>=300&&S.frz<2){S.pts-=300;S.frz++;save();$('shopMsg').textContent='Megvan! Most '+S.frz+' fagyasztód van.';render('vShop')}});
+show('vHome');
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
