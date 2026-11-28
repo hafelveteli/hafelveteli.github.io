@@ -137,7 +137,7 @@ th:first-child,td:first-child{text-align:left}
       <h3>Mai cél</h3>
       <div class="meter"><div class="lab"><span>Gyakorlás</span><span id="mT">0 / 10 perc</span></div><div class="bar" id="bT"><i></i></div></div>
       <div class="meter"><div class="lab"><span>Feladatok</span><span id="mN">0 / 30</span></div><div class="bar" id="bN"><i></i></div></div>
-      <div class="meter"><div class="lab"><span>Pontosság</span><span id="mA">– (legalább 80%)</span></div><div class="bar" id="bA"><i></i></div></div>
+      <div class="meter"><div class="lab"><span>Pontosság</span><span id="mA">–</span></div><div class="bar" id="bA"><i></i></div></div>
       <div class="status" id="status"></div>
     </div>
     <div class="card nudge hide" id="nudge"><span style="flex:1"><b>Küldd el a heti jelentést!</b><br><span class="muted">Anya és apa látni szeretnék, hogy haladsz.</span></span><button class="btn" id="nudgeGo">Küldés</button></div>
@@ -181,7 +181,7 @@ th:first-child,td:first-child{text-align:left}
 
   <!-- PARENT -->
   <section id="vPar" class="hide">
-    <div class="card"><h2>Szülőknek</h2><p class="muted">Az elmúlt 14 nap. A cél: 10 perc, 30 feladat és legalább 80% pontosság.</p>
+    <div class="card"><h2>Szülőknek</h2><p class="muted">Az elmúlt 14 nap. A napi cél: 10 perc és 30 feladat. A pontosság csak tájékoztató, nem feltétel.</p>
       <table><thead><tr><th>Nap</th><th>Perc</th><th>Feladat</th><th>Pontosság</th><th>Cél</th></tr></thead><tbody id="pDays"></tbody></table>
     </div>
     <div class="card"><h3>Amin most sokat hibázik</h3><ul class="list" id="pHard"></ul></div>
@@ -687,7 +687,7 @@ function next(){
   show('vRes');
 }
 function checkGoal(){const d=today(),acc=d.n?d.ok/d.n:0,t=dk();
-  if(!d.goal&&d.s>=600&&d.n>=30&&acc>=.8){d.goal=true;
+  if(!d.goal&&d.s>=600&&d.n>=30){d.goal=true;
     if(S.last!==t){S.streak=S.last===addD(t,-1)?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak);S.pts+=50;
       if(S.streak%10===0)S.badges.push({n:S.streak,d:t})}
     d.f=1;d.fs=d.s;d.fn=d.n;return'goal'}
@@ -751,10 +751,10 @@ function render(v){
     const set=(id,p,ok)=>{$(id).querySelector('i').style.width=Math.min(100,p)+'%';$(id).classList.toggle('ok',ok)};
     $('mT').textContent=Math.floor(d.s/60)+' / 10 perc';set('bT',d.s/6,d.s>=600);
     $('mN').textContent=d.n+' / 30';set('bN',d.n/.3,d.n>=30);
-    $('mA').textContent=d.n?acc+'% (legalább 80%)':'– (legalább 80%)';set('bA',acc,acc>=80);
+    $('mA').textContent=d.n?acc+'%':'–';set('bA',acc,false);
     const st=$('status');st.classList.toggle('done',d.goal);
     st.textContent=d.goal?'Mai cél teljesítve! Minden újabb 10 perc és 20 feladat újabb érdekességet ér.':
-      (d.n>=30&&d.s>=600&&acc<80)?'Már csak a pontosságon kell javítani – figyelj jobban, és felmegy!':'Teljesítsd a mai célt, és jutalmul kapsz egy érdekességet!';
+      'Teljesítsd a mai célt, és jutalmul kapsz egy érdekességet!';
     const any=Object.values(S.days).some(d=>d.n>0);
     $('nudge').classList.toggle('hide',!(any&&Date.now()-(S.lastRep||0)>6*864e5));
     const cur=subjOf();
