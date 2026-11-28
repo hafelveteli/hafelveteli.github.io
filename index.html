@@ -173,7 +173,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="card">
       <h2>Bolt</h2>
       <p class="muted">Ha egy nap kimarad, a fagyasztó megmenti a sorozatodat. Egyszerre legfeljebb 2 lehet nálad.</p>
-      <div class="shop"><span><b>Fagyasztó</b><br><span class="muted">300 gyémánt</span></span><button class="btn" id="buyFrz">Megveszem</button></div>
+      <div class="shop"><span><b>Fagyasztó</b><br><span class="muted">1000 gyémánt</span></span><button class="btn" id="buyFrz">Megveszem</button></div>
       <p id="shopMsg" class="status"></p>
     </div>
     <div class="card"><h3>Jelvények</h3><p class="muted">Minden 10. nap a sorozatban egy jelvényt ér.</p><div class="badges" id="badges"></div><p class="muted" id="best"></p></div>
@@ -577,6 +577,7 @@ const FACTS=[
 
 /* ================= ÁLLAPOT ================= */
 const KEY='hafelveteli-v1';
+const FRZ_COST=1000; // a fagyasztó ára gyémántban
 const blank=()=>({subj:'magyar',lastRep:0,pts:0,streak:0,best:0,last:null,frz:0,days:{},items:{},facts:[],badges:[]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
 for(const k of Object.keys(blank()))if(S[k]===undefined)S[k]=blank()[k];
@@ -763,7 +764,7 @@ function render(v){
       (t.soon?'Hamarosan':'Ismert: '+mastery(t.keys())+'%')+'</small></span></button>').join('')}
   if(v==='vFacts'){$('fCount').textContent=S.facts.length+' / '+FACTS.length+' érdekességet gyűjtöttél össze. Minden teljesített napi cél újat hoz.';
     $('fList').innerHTML=S.facts.slice().reverse().map(i=>'<li><details><summary>'+esc(FACTS[i][0])+'</summary><p>'+esc(FACTS[i][1])+'</p></details></li>').join('')||'<li class="muted">Még nincs ilyen. Teljesítsd a mai célt!</li>'}
-  if(v==='vShop'){$('buyFrz').disabled=S.pts<300||S.frz>=2;
+  if(v==='vShop'){$('buyFrz').disabled=S.pts<FRZ_COST||S.frz>=2;
     $('badges').innerHTML=S.badges.map(b=>'<span class="badge">'+esc(b.n)+' nap</span>').join('')||'<span class="muted">Még nincs jelvényed.</span>';
     $('best').textContent='Leghosszabb sorozatod: '+S.best+' nap'}
   if(v==='vPar'){const rows=[];for(let i=0;i<14;i++){const k=addD(dk(),-i),d=S.days[k];
@@ -785,7 +786,7 @@ document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',(
 $('quit').addEventListener('click',()=>show('vHome'));
 $('again').addEventListener('click',()=>startRound(R.topic));
 $('home').addEventListener('click',()=>show('vHome'));
-$('buyFrz').addEventListener('click',()=>{if(S.pts>=300&&S.frz<2){S.pts-=300;S.frz++;save();$('shopMsg').textContent='Megvan! Most '+S.frz+' fagyasztód van.';render('vShop')}});
+$('buyFrz').addEventListener('click',()=>{if(S.pts>=FRZ_COST&&S.frz<2){S.pts-=FRZ_COST;S.frz++;save();$('shopMsg').textContent='Megvan! Most '+S.frz+' fagyasztód van.';render('vShop')}});
 show('vHome');
 }
 </script>
